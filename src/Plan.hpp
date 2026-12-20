@@ -39,6 +39,8 @@ enum class Action { Chat, Design, Generate, Undo, Clear };
 enum class GenMode { None, Cube, Ship, Wave };
 enum class Difficulty { Easy, Normal, Hard, Extreme };
 enum class GlowMode { Keep, On, Off };
+// The decoration that gives a style its own look, besides the spinning circles.
+enum class Motif { None, Thorns, Waves, Crystals, Neon };
 
 // Everything the designer can do in one step. Built by the offline parser,
 // by a quick style button, or by Claude (as JSON).
@@ -57,6 +59,8 @@ struct Plan {
     int colorShift = 0;         // 0-10 color changes over the level
     bool rainbow = false;
     GlowMode glow = GlowMode::Keep;
+    Motif motif = Motif::None;  // teeth, waves, crystals or neon beams
+    int motifAmount = 0;        // 0-10
     int bpm = 0;                // 0 = use the mod setting
     GenMode gen = GenMode::None;
     int genLength = 80;         // in blocks (30 units each)

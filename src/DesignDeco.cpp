@@ -306,6 +306,100 @@ std::string DesignSession::design(
         }
     }
 
+    // ---- the style's own decoration: grinder teeth, water waves, crystals or neon beams
+    int motifCount = 0;
+    if (plan.motif != Motif::None && plan.motifAmount > 0) {
+        float amount = static_cast<float>(plan.motifAmount);
+        auto addShape = [&](float px, float py, float rotation, float scale, int channel, int zLayer) {
+            parts.push_back(ObjStr(kObjBlock, px, py)
+                .set(6, rotation).set(32, scale)
+                .setInt(21, channel).setInt(22, channel).setInt(24, zLayer)
+                .decoFlags().groups({kTagDeco}).str());
+            ++motifCount;
+        };
+        if (plan.motif == Motif::Thorns) {
+            // teeth along the ground and the ceiling: half hidden diamonds look like a grinder
+            for (float sx = x0; sx < x1; sx += 300.f) {
+                for (int edge = 0; edge < 2; ++edge) {
+                    if (rng.uniform() * 10.f >= amount) continue;
+                    float ey = edge == 0 ? 0.f : 300.f;
+                    for (float tx = sx + 15.f; tx < sx + 300.f && tx < x1; tx += 30.f) {
+                        addShape(tx, ey, 45.f, rng.range(.55f, 1.f), edge == 0 ? kChDecoA : kChAccent, -1);
+                    }
+                }
+            }
+            // blood dripping from the ceiling
+            int drips = static_cast<int>(amount * (x1 - x0) / 2200.f);
+            for (int i = 0; i < drips; ++i) {
+                float dx = rng.range(x0, x1);
+                int len = rng.rangeInt(2, 7);
+                for (int k = 0; k < len; ++k) {
+                    addShape(dx, 288.f - 6.f * static_cast<float>(k), 0.f, .2f, kChDecoB, -1);
+                }
+                addShape(dx, 285.f - 6.f * static_cast<float>(len), 45.f, .32f, kChDecoB, -1);
+            }
+        }
+        else if (plan.motif == Motif::Waves) {
+            // flowing water lines; more amount = more layers
+            int layers = plan.motifAmount >= 8 ? 3 : (plan.motifAmount >= 4 ? 2 : 1);
+            float const bases[3] = {55.f, 150.f, 235.f};
+            int const waveChannels[3] = {kChDecoA, kChAccent, kChDecoB};
+            float gap = std::max<float>(18.f, (x1 - x0) * static_cast<float>(layers) / 4000.f);
+            for (int l = 0; l < layers; ++l) {
+                float wavelength = rng.range(260.f, 420.f);
+                float amp = rng.range(14.f, 30.f);
+                float phase = rng.range(0.f, 2.f * kPi);
+                float freq = 2.f * kPi / wavelength;
+                for (float wx = x0; wx < x1; wx += gap) {
+                    float wy = bases[l] + amp * std::sin(freq * wx + phase);
+                    float slope = amp * freq * std::cos(freq * wx + phase);
+                    addShape(wx, wy, -std::atan(slope) * 180.f / kPi, .42f, waveChannels[l], l == 0 ? -3 : -1);
+                }
+            }
+        }
+        else if (plan.motif == Motif::Crystals) {
+            // crystal clusters growing from the ground and hanging from the ceiling
+            float spacing = std::max<float>(170.f, 620.f - 45.f * amount);
+            bool top = false;
+            for (float cx = x0 + rng.range(30.f, spacing); cx < x1; cx += spacing * rng.range(.7f, 1.3f)) {
+                int shards = rng.rangeInt(3, 6);
+                for (int s = 0; s < shards; ++s) {
+                    float scale = rng.range(.45f, 1.2f) * (s == 0 ? 1.3f : 1.f);
+                    float half = 21.f * scale;  // half diagonal of a square turned 45 degrees
+                    float py = top ? 300.f - half * .55f : half * .55f;
+                    int channel = s == 0 ? kChDecoA : (s % 2 == 1 ? kChDecoB : kChAccent);
+                    addShape(cx + rng.range(-34.f, 34.f), py, 45.f + rng.range(-18.f, 18.f), scale, channel, s == 0 ? -3 : -1);
+                }
+                top = !top;
+            }
+            // and a few floating in the air
+            int floating = static_cast<int>(amount * (x1 - x0) / 3000.f);
+            for (int i = 0; i < floating; ++i) {
+                addShape(rng.range(x0, x1), rng.range(80.f, 230.f), 45.f + rng.range(-20.f, 20.f),
+                    rng.range(.25f, .55f), kChDecoB, -1);
+            }
+        }
+        else if (plan.motif == Motif::Neon) {
+            // thin neon light beams, mostly red with some white
+            float spacing = std::max<float>(180.f, 900.f - 70.f * amount);
+            float const angles[5] = {0.f, 30.f, -30.f, 60.f, -60.f};
+            int beam = 0;
+            for (float bx = x0 + rng.range(20.f, spacing); bx < x1; bx += spacing * rng.range(.7f, 1.3f)) {
+                float angle = angles[rng.rangeInt(0, 4)];
+                float length = rng.range(90.f, 240.f);
+                float by = rng.range(40.f, 250.f);
+                float rad = angle * kPi / 180.f;
+                int channel = beam % 3 == 2 ? kChDecoB : kChDecoA;
+                int dots = static_cast<int>(length / 5.f);
+                for (int d = 0; d <= dots; ++d) {
+                    float t = static_cast<float>(d) * 5.f - length / 2.f;
+                    addShape(bx + t * std::cos(rad), by + t * std::sin(rad), -angle, .17f, channel, -1);
+                }
+                ++beam;
+            }
+        }
+    }
+
     // ---- flashes on the beat
     int pulseCount = 0;
     if (plan.beatPulse > 0) {
@@ -380,6 +474,7 @@ std::string DesignSession::design(
     if (recolored > 0) bits.push_back("오브젝트 " + std::to_string(recolored) + "개 색 변경");
     if (ringSets > 0) bits.push_back("원 " + std::to_string(ringSets) + "세트");
     if (particleCount > 0) bits.push_back("파티클 " + std::to_string(particleCount) + "개");
+    if (motifCount > 0) bits.push_back("스타일 장식 " + std::to_string(motifCount) + "개");
     if (pulseCount > 0) bits.push_back("펄스 " + std::to_string(pulseCount) + "개");
     if (shiftCount > 0) bits.push_back("색 변화 " + std::to_string(shiftCount) + "번");
     std::string text = std::string("완료 (") + (section ? "선택한 구간" : "레벨 전체") + "): " + plan.styleName;

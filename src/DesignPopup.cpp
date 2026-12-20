@@ -19,9 +19,9 @@ constexpr float kChatY = 120.f;
 constexpr size_t kMaxChatLines = 40;
 
 // Quick style buttons (preset ids from StyleLibrary.cpp)
-constexpr std::array<char const*, 10> kChipIds = {
-    "nine-circles", "bloodbath", "sonic-wave", "cataclysm", "tartarus",
-    "neon", "hell", "space", "ice", "rainbow",
+constexpr std::array<char const*, 6> kChipIds = {
+    "nine-circles", "sakupen-circles", "slaughterhouse",
+    "tidal-wave", "grief", "amethyst",
 };
 
 CCMenuItemSpriteExtra* makeButton(
@@ -80,18 +80,21 @@ bool DesignPopup::init(LevelEditorLayer* editor, std::shared_ptr<aimd::DesignSes
     menu->setPosition({0.f, 0.f});
     m_mainLayer->addChild(menu);
 
-    // input row: Korean box button, English text field, send
-    auto korLabel = CCLabelTTF::create("한글로 말하기", "Malgun Gothic", 14.f);
-    auto korSprite = ButtonSprite::create(korLabel, 110, true, 30.f, "GJ_button_04.png", 1.f);
-    auto korSize = korSprite->getContentSize();
-    if (korSize.width > 0.f && korSize.height > 0.f) {
-        korSprite->setScale(std::min<float>(1.f, std::min<float>(118.f / korSize.width, 28.f / korSize.height)));
+    // input row: Korean box button (Windows only), English text field, send
+    bool nativeInput = aimd::platform::hasNativeTextInput();
+    if (nativeInput) {
+        auto korLabel = CCLabelTTF::create("한글로 말하기", "Malgun Gothic", 14.f);
+        auto korSprite = ButtonSprite::create(korLabel, 110, true, 30.f, "GJ_button_04.png", 1.f);
+        auto korSize = korSprite->getContentSize();
+        if (korSize.width > 0.f && korSize.height > 0.f) {
+            korSprite->setScale(std::min<float>(1.f, std::min<float>(118.f / korSize.width, 28.f / korSize.height)));
+        }
+        auto korButton = CCMenuItemSpriteExtra::create(korSprite, this, menu_selector(DesignPopup::onKorean));
+        korButton->setPosition({72.f, 103.f});
+        menu->addChild(korButton);
     }
-    auto korButton = CCMenuItemSpriteExtra::create(korSprite, this, menu_selector(DesignPopup::onKorean));
-    korButton->setPosition({72.f, 103.f});
-    menu->addChild(korButton);
 
-    m_input = TextInput::create(180.f, "Type here (English)", "chatFont.fnt");
+    m_input = TextInput::create(nativeInput ? 180.f : 300.f, "Type here (English)", "chatFont.fnt");
     m_input->setCommonFilter(CommonFilter::Any);
     m_input->setMaxCharCount(200);
     m_input->setEnterCallback([this](std::string const& value) {
@@ -99,7 +102,7 @@ bool DesignPopup::init(LevelEditorLayer* editor, std::shared_ptr<aimd::DesignSes
         if (m_input) m_input->setString("");
         this->submit(text);
     });
-    m_input->setPosition({232.f, 103.f});
+    m_input->setPosition({nativeInput ? 232.f : 175.f, 103.f});
     m_mainLayer->addChild(m_input);
 
     auto sendButton = makeButton("Send", "GJ_button_01.png", 70.f, 28.f, this, menu_selector(DesignPopup::onSend));
@@ -107,15 +110,15 @@ bool DesignPopup::init(LevelEditorLayer* editor, std::shared_ptr<aimd::DesignSes
     menu->addChild(sendButton);
 
     // quick style buttons: one click, no AI needed
-    float const chipX[5] = {56.f, 138.f, 220.f, 302.f, 384.f};
+    float const chipX[3] = {82.f, 220.f, 358.f};
     for (size_t i = 0; i < kChipIds.size(); ++i) {
         auto preset = aimd::findPreset(kChipIds[i]);
         if (!preset) continue;
         auto chip = makeButton(
-            preset->name.c_str(), "GJ_button_04.png", 78.f, 22.f, this, menu_selector(DesignPopup::onChip)
+            preset->name.c_str(), "GJ_button_04.png", 128.f, 22.f, this, menu_selector(DesignPopup::onChip)
         );
         chip->setTag(static_cast<int>(i));
-        chip->setPosition({chipX[i % 5], i < 5 ? 72.f : 47.f});
+        chip->setPosition({chipX[i % 3], i < 3 ? 72.f : 47.f});
         menu->addChild(chip);
     }
 

@@ -11,6 +11,7 @@ struct StylePreset {
     std::string id;
     std::string name;
     std::string blurb;                 // one-line Korean description
+    std::string notes;                 // English description of the level's look, for the AI
     std::vector<std::string> aliases;  // lowercase words matched in the user's text
     Plan plan;
 };
@@ -40,5 +41,6 @@ std::string describePlan(Plan const& plan);
 
 char const* genModeName(GenMode mode);
 char const* difficultyName(Difficulty difficulty);
+char const* motifName(Motif motif);
 
 } // namespace aimd

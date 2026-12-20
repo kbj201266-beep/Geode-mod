@@ -24,18 +24,29 @@ uint8_t toByte(float v) {
     return static_cast<uint8_t>(v + .5f);
 }
 
+struct Look {
+    int rings;
+    int spin;
+    int particles;
+    int pulse;
+    int shift;
+    GlowMode glow;
+    Motif motif;
+    int motifAmount;
+};
+
 // colors: bg, ground, line, object, blockMain, blockDetail, spike, decoA, decoB, pulse
 StylePreset makePreset(
-    char const* id, char const* name, char const* blurb,
+    char const* id, char const* name, char const* blurb, char const* notes,
     std::vector<std::string> aliases,
     std::array<char const*, 10> const& colors,
-    int rings, int spin, int particles, int pulse, int shift,
-    GlowMode glow, bool rainbow = false
+    Look const& look
 ) {
     StylePreset preset;
     preset.id = id;
     preset.name = name;
     preset.blurb = blurb;
+    preset.notes = notes;
     preset.aliases = std::move(aliases);
 
     Plan& plan = preset.plan;
@@ -55,94 +66,72 @@ StylePreset makePreset(
     c.pulse = parseHex(colors[9], c.pulse);
     plan.levelColors = kColorAll;
     plan.recolor = true;
-    plan.rings = rings;
-    plan.ringSpin = spin;
-    plan.particles = particles;
-    plan.beatPulse = pulse;
-    plan.colorShift = shift;
-    plan.glow = glow;
-    plan.rainbow = rainbow;
+    plan.rings = look.rings;
+    plan.ringSpin = look.spin;
+    plan.particles = look.particles;
+    plan.beatPulse = look.pulse;
+    plan.colorShift = look.shift;
+    plan.glow = look.glow;
+    plan.motif = look.motif;
+    plan.motifAmount = look.motifAmount;
     return preset;
 }
 
 } // namespace
 
-// Aliases are matched in lowercase. A leading '^' marks a short Korean word that
-// must stand on its own (so "헬" does not match "헬스").
+// The six styles. Each one is tuned to look like the real level (palette, mood and its typical decoration).
+// Aliases are matched in lowercase; ASCII aliases must be whole words.
 std::vector<StylePreset> const& stylePresets() {
     static std::vector<StylePreset> const presets = [] {
         std::vector<StylePreset> list;
         list.push_back(makePreset(
-            "nine-circles", "Nine Circles", "빨강·검정, 회전하는 원, 강한 비트 펄스",
-            {"nine circles", "nine circle", "ninecircles", "nine-circles", "9 circles", "9circles",
+            "nine-circles", "Nine Circles", "빨강·검정·흰색, 크게 도는 원, 비트마다 번쩍이는 빨간 배경",
+            "Zobros' Nine Circles, the level the whole nine circles genre copies: black background and ground that "
+            "flash red on every beat (strobing in the wave part), black blocks with white outlines, big red and "
+            "white circles spinning behind the gameplay. Only red, black and white.",
+            {"nine circles", "nine circle", "ninecircles", "nincircles", "nine-circles", "9 circles", "9circles",
              "나인서클", "나인 서클", "나인써클", "나인 써클"},
-            {"#0A0000", "#000000", "#FF2020", "#FF3030", "#FF1A1A", "#000000", "#FF2A2A", "#C00000", "#FF5050", "#7A0000"},
-            7, 6, 2, 7, 3, GlowMode::On));
+            {"#0A0000", "#000000", "#FF1A1A", "#FFFFFF", "#FFFFFF", "#000000", "#FFFFFF", "#E00000", "#FFFFFF", "#FF0000"},
+            Look{7, 6, 3, 9, 0, GlowMode::On, Motif::None, 0}));
         list.push_back(makePreset(
-            "bloodbath", "Bloodbath", "진한 핏빛 빨강, 강렬한 펄스",
-            {"bloodbath", "blood bath", "블러드배스", "블러드 배스", "블러드바스", "블러드 바스", "블배"},
-            {"#140000", "#050000", "#FF0000", "#FF1010", "#FF0000", "#1A0000", "#FF3B3B", "#8B0000", "#FF2020", "#B00000"},
-            3, 4, 5, 9, 4, GlowMode::On));
+            "sakupen-circles", "Sakupen Circles", "나인 서클 계열의 더 빡센 버전: 원이 더 많고 빠름, 남색·파랑·빨강",
+            "Sakupen Circles by Diamond, a harder level of the nine circles genre: the Nine Circles look (black "
+            "blocks with white outlines, strobing pulses) with more and faster spinning circles. This preset uses a "
+            "dark navy background, blue circles and red spikes.",
+            {"sakupen circles", "sakupen circle", "sakupencircles", "sakupen-circles", "sakupen",
+             "사쿠펜서클", "사쿠펜 서클", "사쿠펜써클", "사쿠펜 써클", "사쿠펜"},
+            {"#00040F", "#000000", "#00B4FF", "#FFFFFF", "#FFFFFF", "#000000", "#FF2A2A", "#0066FF", "#FF3030", "#0040FF"},
+            Look{9, 8, 4, 10, 3, GlowMode::On, Motif::None, 0}));
         list.push_back(makePreset(
-            "sonic-wave", "Sonic Wave", "파랑·하늘색 네온, 원과 빛",
-            {"sonic wave", "sonicwave", "sonic-wave", "소닉웨이브", "소닉 웨이브"},
-            {"#000814", "#000000", "#00C8FF", "#00B4FF", "#00AFFF", "#000020", "#7FE7FF", "#0050FF", "#A040FF", "#003C8F"},
-            6, 5, 3, 6, 4, GlowMode::On));
+            "slaughterhouse", "Slaughterhouse", "핏빛 빨강·검정, 톱니 이빨, 흘러내리는 피, 묵직한 펄스",
+            "IcEDCave's Slaughterhouse: a dark, terrifying, gory look. Near-black background, blood-red blocks and "
+            "lights, jagged grinder teeth along the ground and the ceiling, dripping blood, a few spinning saws, "
+            "heavy pulses.",
+            {"slaughterhouse", "slaughter house", "slaughter", "슬로터하우스", "슬로터 하우스", "슬러터하우스", "슬로터",
+             "도살장"},
+            {"#0C0000", "#050000", "#A00000", "#FFFFFF", "#C40000", "#140000", "#FFFFFF", "#6A0000", "#FF2B2B", "#8A0000"},
+            Look{2, 7, 5, 7, 1, GlowMode::Off, Motif::Thorns, 7}));
         list.push_back(makePreset(
-            "cataclysm", "Cataclysm", "독한 초록, 어둡고 거친 분위기",
-            {"cataclysm", "카타클리즘", "카타클리슴", "독성", "toxic"},
-            {"#001400", "#000000", "#66FF00", "#44FF44", "#33FF33", "#001100", "#CCFF00", "#00A000", "#AAFF00", "#0F5A00"},
-            3, 4, 5, 6, 3, GlowMode::On));
+            "tidal-wave", "Tidal Wave", "쨍한 하늘색·주황·보라, 출렁이는 파도, 평평한 블록, 물방울",
+            "OniLink's Tidal Wave: very vibrant, saturated colors (sky blue, orange and yellow, purple), flat block "
+            "decoration with little depth, flowing water waves in the background and bubbles.",
+            {"tidal wave", "tidalwave", "tidal-wave", "tidal", "타이달웨이브", "타이달 웨이브", "타이달"},
+            {"#1E9BFF", "#4A1FA8", "#FFD23F", "#FFFFFF", "#FF8C1A", "#5B23C8", "#FFFFFF", "#BDF4FF", "#FFFFFF", "#FFE08A"},
+            Look{0, 0, 5, 5, 3, GlowMode::Off, Motif::Waves, 7}));
         list.push_back(makePreset(
-            "acu", "Acu", "보라·청록 네온, 반짝이는 파티클",
-            {"acu", "^아쿠"},
-            {"#0B0420", "#05010F", "#B266FF", "#9F5FFF", "#9F5FFF", "#0A0A1A", "#45F0FF", "#6A00FF", "#00E5FF", "#3A1A7A"},
-            5, 5, 6, 7, 5, GlowMode::On));
+            "grief", "Grief", "거의 검정·짙은 회색, 빨강·흰색 네온 빛줄기, 지옥 같은 분위기",
+            "Grief, the hell-style successor of Ice Carbon Diablo X: cinematic, near-black and charcoal tones lit by "
+            "red and white neon lines that give a constant sense of danger, embers in the air.",
+            {"grief", "그리프", "그리이프"},
+            {"#0A0A0C", "#18181C", "#FF2424", "#FFFFFF", "#F0F0F0", "#121215", "#FF2424", "#FF1E1E", "#FFFFFF", "#3C0000"},
+            Look{0, 0, 5, 6, 1, GlowMode::On, Motif::Neon, 6}));
         list.push_back(makePreset(
-            "tartarus", "Tartarus", "자주·핑크빛 지옥, 묵직한 펄스",
-            {"tartarus", "타르타로스", "타타루스"},
-            {"#12000F", "#050005", "#C2185B", "#E0115F", "#E0115F", "#12000A", "#FF4D6D", "#6A0DAD", "#FF1744", "#5A0030"},
-            6, 5, 4, 8, 4, GlowMode::On));
-        list.push_back(makePreset(
-            "neon", "Neon", "형광 핑크·민트, 클럽 분위기",
-            {"neon", "네온", "형광"},
-            {"#050010", "#000000", "#FF00FF", "#00FFCC", "#00FFCC", "#000000", "#FF00AA", "#7A00FF", "#00FFFF", "#40005A"},
-            3, 4, 5, 6, 6, GlowMode::On));
-        list.push_back(makePreset(
-            "hell", "Hell", "용암 주황·빨강, 불꽃 파티클",
-            {"hell", "inferno", "lava", "fire", "지옥", "^헬", "용암", "불꽃", "인페르노"},
-            {"#1A0500", "#0A0000", "#FF6A00", "#FF4500", "#FF4500", "#200000", "#FFB000", "#FF2000", "#FF8C00", "#6A1500"},
-            4, 3, 7, 6, 3, GlowMode::On));
-        list.push_back(makePreset(
-            "space", "Space", "남보라 우주, 별 파티클",
-            {"space", "galaxy", "cosmic", "우주", "스페이스", "은하", "갤럭시"},
-            {"#02021A", "#000010", "#8080FF", "#7B68EE", "#7B68EE", "#0A0A2A", "#B0B0FF", "#3A2A8A", "#FFFFFF", "#1A1A5A"},
-            2, 1, 9, 2, 2, GlowMode::Off));
-        list.push_back(makePreset(
-            "ice", "Ice", "하늘색 얼음, 눈송이",
-            {"ice", "frozen", "snow", "winter", "얼음", "아이스", "겨울", "눈송이", "빙하"},
-            {"#0A2A40", "#08324A", "#E0FFFF", "#BFEFFF", "#BFEFFF", "#1C4E6E", "#FFFFFF", "#7FDBFF", "#FFFFFF", "#2A6A90"},
-            2, 2, 7, 3, 2, GlowMode::On));
-        list.push_back(makePreset(
-            "minimal", "Minimal", "회색·흰색, 장식 최소",
-            {"minimal", "simple", "clean", "미니멀", "심플", "깔끔"},
-            {"#E6E6E6", "#CFCFCF", "#FFFFFF", "#303030", "#303030", "#F5F5F5", "#303030", "#BDBDBD", "#9E9E9E", "#F5F5F5"},
-            0, 0, 0, 2, 0, GlowMode::Off));
-        list.push_back(makePreset(
-            "rainbow", "Rainbow", "무지개색으로 계속 바뀜",
-            {"rainbow", "무지개", "레인보우"},
-            {"#100010", "#000000", "#FFFFFF", "#FF0000", "#FF0000", "#000000", "#FFFFFF", "#00FF00", "#00A0FF", "#303030"},
-            4, 5, 4, 5, 8, GlowMode::On, true));
-        list.push_back(makePreset(
-            "retro", "Retro", "옛날 기본 파란 배경",
-            {"retro", "classic", "old school", "레트로", "클래식", "옛날"},
-            {"#287DFF", "#0066FF", "#FFFFFF", "#FFFFFF", "#FFFFFF", "#000000", "#FFFFFF", "#FFFFFF", "#FFFFFF", "#4F94FF"},
-            0, 0, 0, 0, 0, GlowMode::Off));
-        list.push_back(makePreset(
-            "golden", "Golden", "검정·금색, 고급스러운 빛",
-            {"golden", "gold style", "골든"},
-            {"#0F0A00", "#000000", "#FFD700", "#FFC400", "#FFC400", "#1A1200", "#FFE680", "#B8860B", "#FFF5CC", "#4A3500"},
-            4, 3, 5, 5, 2, GlowMode::On));
+            "amethyst", "Amethyst", "자수정 보라·라일락, 바닥과 천장의 크리스탈, 반짝이",
+            "Amethyst: a purple gemstone theme. Deep violet background, amethyst-purple blocks with light lilac "
+            "highlights, crystal clusters growing from the ground and hanging from the ceiling, glittering sparkles.",
+            {"amethyst", "아메시스트", "아메지스트", "아메티스트", "자수정"},
+            {"#12001F", "#1C0030", "#D6A3FF", "#FFFFFF", "#B266FF", "#22003F", "#E8C8FF", "#9D4EDD", "#E8C8FF", "#7B2CBF"},
+            Look{0, 0, 4, 5, 1, GlowMode::On, Motif::Crystals, 7}));
         return list;
     }();
     return presets;
@@ -265,6 +254,7 @@ std::string helpText() {
     std::string text =
         "이렇게 말해보세요!\n"
         "- nine circles 스타일처럼 만들어줘\n"
+        "- tidal wave 말고 grief 느낌으로\n"
         "- 배경은 검정, 가시는 빨갛게\n"
         "- 원 더 많이, 더 빨리 돌게 해줘\n"
         "- 펄스 빼줘 / 파티클 줄여줘 / 글로우 꺼줘\n"
@@ -294,6 +284,17 @@ std::string describePlan(Plan const& plan) {
     add("파티클", plan.particles);
     add("펄스", plan.beatPulse);
     add("색변화", plan.colorShift);
+    if (plan.motif != Motif::None && plan.motifAmount > 0) {
+        char const* label = "장식";
+        switch (plan.motif) {
+            case Motif::Thorns: label = "톱니"; break;
+            case Motif::Waves: label = "파도"; break;
+            case Motif::Crystals: label = "크리스탈"; break;
+            case Motif::Neon: label = "네온"; break;
+            default: break;
+        }
+        add(label, plan.motifAmount);
+    }
     if (plan.rainbow) text += " · 무지개";
     if (plan.glow == GlowMode::On) text += " · 글로우 켬";
     else if (plan.glow == GlowMode::Off) text += " · 글로우 끔";
@@ -315,6 +316,16 @@ char const* difficultyName(Difficulty difficulty) {
         case Difficulty::Hard: return "hard";
         case Difficulty::Extreme: return "extreme";
         default: return "normal";
+    }
+}
+
+char const* motifName(Motif motif) {
+    switch (motif) {
+        case Motif::Thorns: return "thorns";
+        case Motif::Waves: return "waves";
+        case Motif::Crystals: return "crystals";
+        case Motif::Neon: return "neon";
+        default: return "none";
     }
 }
 

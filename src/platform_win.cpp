@@ -124,6 +124,10 @@ HWND makeChild(
 
 } // namespace
 
+bool hasNativeTextInput() {
+    return true;
+}
+
 bool promptText(std::string const& titleUtf8, std::string const& promptUtf8, std::string& outUtf8) {
     HINSTANCE instance = moduleInstance();
     if (!ensureClass(instance)) return false;
@@ -216,6 +220,10 @@ bool promptText(std::string const& titleUtf8, std::string const& promptUtf8, std
 #else
 
 namespace aimd::platform {
+
+bool hasNativeTextInput() {
+    return false;
+}
 
 bool promptText(std::string const&, std::string const&, std::string&) {
     return false;

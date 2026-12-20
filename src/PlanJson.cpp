@@ -96,6 +96,8 @@ matjson::Value planToJson(Plan const& plan, bool includeInternal) {
     v["beat_pulse"] = plan.beatPulse;
     v["color_shift"] = plan.colorShift;
     v["rainbow"] = plan.rainbow;
+    v["motif"] = std::string(motifName(plan.motif));
+    v["motif_amount"] = plan.motifAmount;
     v["glow"] = std::string(glowName(plan.glow));
     v["bpm"] = plan.bpm;
     v["generate"] = gen;
@@ -147,6 +149,14 @@ Plan planFromJson(matjson::Value const& v, Plan const& base) {
     plan.beatPulse = getInt(v, "beat_pulse", base.beatPulse, 0, 10);
     plan.colorShift = getInt(v, "color_shift", base.colorShift, 0, 10);
     plan.rainbow = getBool(v, "rainbow", base.rainbow);
+
+    auto motif = getString(v, "motif", motifName(base.motif));
+    if (motif == "thorns") plan.motif = Motif::Thorns;
+    else if (motif == "waves") plan.motif = Motif::Waves;
+    else if (motif == "crystals") plan.motif = Motif::Crystals;
+    else if (motif == "neon") plan.motif = Motif::Neon;
+    else plan.motif = Motif::None;
+    plan.motifAmount = getInt(v, "motif_amount", base.motifAmount, 0, 10);
 
     auto glow = getString(v, "glow", "keep");
     if (glow == "on") plan.glow = GlowMode::On;

@@ -46,6 +46,8 @@ constexpr char const* kSchema = R"json({
     "beat_pulse": {"type": "integer"},
     "color_shift": {"type": "integer"},
     "rainbow": {"type": "boolean"},
+    "motif": {"type": "string", "enum": ["none", "thorns", "waves", "crystals", "neon"]},
+    "motif_amount": {"type": "integer"},
     "glow": {"type": "string", "enum": ["on", "off", "keep"]},
     "bpm": {"type": "integer"},
     "generate": {
@@ -60,7 +62,8 @@ constexpr char const* kSchema = R"json({
     }
   },
   "required": ["reply", "action", "style_name", "colors", "set_level_colors", "recolor_blocks", "rings",
-               "ring_spin", "particles", "beat_pulse", "color_shift", "rainbow", "glow", "bpm", "generate"],
+               "ring_spin", "particles", "beat_pulse", "color_shift", "rainbow", "motif", "motif_amount", "glow", "bpm",
+               "generate"],
   "additionalProperties": false
 })json";
 
@@ -88,19 +91,25 @@ Fields:
 - beat_pulse: 0-10, flashes synced to the song's beat.
 - color_shift: 0-10, how often the colors change during the level.
 - rainbow: true makes the colors cycle through the rainbow.
+- motif: the style's own decoration besides the circles. "thorns" = grinder teeth on the ground and ceiling and
+  dripping blood, "waves" = flowing water lines, "crystals" = crystal clusters on the ground and ceiling,
+  "neon" = thin neon light beams, "none" = nothing. motif_amount: 0-10, how much of it.
 - glow: "on", "off" or "keep" (object glow).
 - bpm: the song's BPM if the user gives it, otherwise keep the current value (0 means the mod's setting).
 - generate: mode "none" unless action is "generate"; mode "cube", "ship" or "wave"; length_blocks 20-300 (80 if not given); difficulty "easy", "normal", "hard" or "extreme".
 
 Rules:
 - Start from the current plan in the message. Change only what the user asks for and copy every other field unchanged.
-- A level or style name (such as "Sonic Wave" or "nine circles") is a request for that look, not for a wave or ship part.
+- A level or style name (such as "Tidal Wave" or "nine circles") is a request for that look, not for a wave or ship part.
 - "Make it like X" or "X style" means action "design" with set_level_colors and recolor_blocks true.
-- For a known level, match its typical palette and mood using the style notes below. For any other theme, invent a fitting palette.
+- For a level in the style notes below, copy its values exactly and keep its style_name: each one is tuned to look like
+  that real level. Change them only where the user asks.
+- For any other level, make it look as close as possible to that level's real look (palette, mood, typical decoration).
+  For any other theme, invent a fitting palette.
 - Blocks and spikes must stand out clearly against the background.
 - Keep every number inside its range.
 
-Style notes (approximate looks of known levels and themes):
+Style notes (the six built-in styles, each made to look like the real level):
 )prompt";
 
 std::string styleNotes() {
@@ -114,7 +123,8 @@ std::string styleNotes() {
             toHex(c.decoB) + ", pulse " + toHex(c.pulse) + "; rings " + std::to_string(p.rings) + ", ring_spin " +
             std::to_string(p.ringSpin) + ", particles " + std::to_string(p.particles) + ", beat_pulse " +
             std::to_string(p.beatPulse) + ", color_shift " + std::to_string(p.colorShift) + ", glow " +
-            glowName(p.glow) + (p.rainbow ? ", rainbow" : "") + "\n";
+            glowName(p.glow) + (p.rainbow ? ", rainbow" : "") + ", motif " + motifName(p.motif) +
+            ", motif_amount " + std::to_string(p.motifAmount) + "\n  Look: " + preset.notes + "\n";
     }
     return notes;
 }

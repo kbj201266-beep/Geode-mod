@@ -684,7 +684,7 @@ Plan parseOffline(std::string const& rawText, Plan const& base, bool fresh) {
                 pick = &presets[(static_cast<size_t>(current) + offset) % presets.size()];
             }
             else {
-                pick = findPreset("neon");
+                pick = findPreset("nine-circles");
             }
         }
         else {
