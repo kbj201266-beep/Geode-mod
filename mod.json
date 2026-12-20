@@ -6,7 +6,7 @@
 	},
 	"id": "aidesigner.ai-map-designer",
 	"name": "AI Map Designer",
-	"version": "v1.1.0",
+	"version": "v1.2.0",
 	"developer": "AIDesigner",
 	"description": "Restyle and decorate your level in one click, or by chatting with Claude.",
 	"dependencies": {
@@ -20,7 +20,7 @@
 		"use-ai": {
 			"type": "bool",
 			"name": "Use Claude AI",
-			"description": "When on and an API key is set, chat messages are sent to the Claude API. When off (or without a key) the built-in offline keyword mode is used.",
+			"description": "When on and an API key is set, chat messages are sent to the Claude API. When off (or without a key) the built-in offline English chat is used.",
 			"default": true
 		},
 		"api-key": {
