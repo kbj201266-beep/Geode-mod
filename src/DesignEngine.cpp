@@ -306,7 +306,7 @@ std::string DesignSession::apply(Plan const& plan) {
 }
 
 std::string DesignSession::undoLast() {
-    if (m_undo.empty()) return "되돌릴 작업이 없어요.";
+    if (m_undo.empty()) return "Nothing to undo.";
     calibrate();
     UndoEntry entry = std::move(m_undo.back());
     m_undo.pop_back();
@@ -348,13 +348,13 @@ std::string DesignSession::undoLast() {
     m_lastPlan = entry.previousPlan;
     m_hasLastPlan = entry.hadPlan;
     savePlan();
-    return "마지막 작업을 되돌렸어요.";
+    return "Undid the last change.";
 }
 
 std::string DesignSession::clearDeco() {
     calibrate();
     auto deco = collectTagged(kTagDeco);
-    if (deco.empty()) return "지울 AI 장식이 없어요.";
+    if (deco.empty()) return "There is no AI decoration to remove.";
     if (auto ui = m_editor->m_editorUI) ui->deselectAll();
     UndoEntry entry;
     entry.restoreDeco = true;
@@ -363,7 +363,7 @@ std::string DesignSession::clearDeco() {
     entry.previousPlan = m_lastPlan;
     removeObjects(deco);
     pushUndo(std::move(entry));
-    return "AI 장식 " + std::to_string(deco.size()) + "개를 지웠어요. (색은 그대로예요)";
+    return "Removed " + std::to_string(deco.size()) + " AI decoration objects. Colors stay as they are.";
 }
 
 // ------------------------------------------------------------------ plans

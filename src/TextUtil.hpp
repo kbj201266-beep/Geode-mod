@@ -51,6 +51,45 @@ inline std::string sanitizeUtf8(std::string const& in) {
     return out;
 }
 
+// Keeps only characters the game's bitmap fonts can draw; common typographic marks become ASCII.
+inline std::string asciiOnly(std::string const& in) {
+    std::string out;
+    out.reserve(in.size());
+    size_t i = 0;
+    while (i < in.size()) {
+        auto c = static_cast<unsigned char>(in[i]);
+        if (c < 0x80) {
+            out.push_back(c == '\t' ? ' ' : static_cast<char>(c));
+            ++i;
+            continue;
+        }
+        size_t len = 1;
+        unsigned cp = 0;
+        if ((c >> 5) == 0x6 && i + 1 < in.size()) {
+            len = 2;
+            cp = ((c & 0x1Fu) << 6) | (static_cast<unsigned char>(in[i + 1]) & 0x3Fu);
+        }
+        else if ((c >> 4) == 0xE && i + 2 < in.size()) {
+            len = 3;
+            cp = ((c & 0x0Fu) << 12) | ((static_cast<unsigned char>(in[i + 1]) & 0x3Fu) << 6) |
+                (static_cast<unsigned char>(in[i + 2]) & 0x3Fu);
+        }
+        else if ((c >> 3) == 0x1E) {
+            len = 4;
+        }
+        i += len;
+        switch (cp) {
+            case 0x2018: case 0x2019: out.push_back('\''); break;
+            case 0x201C: case 0x201D: out.push_back('"'); break;
+            case 0x2013: case 0x2014: case 0x00B7: case 0x2022: out.push_back('-'); break;
+            case 0x2026: out += "..."; break;
+            case 0x00A0: out.push_back(' '); break;
+            default: break;
+        }
+    }
+    return out;
+}
+
 // Cuts text to at most maxBytes without splitting a UTF-8 character.
 inline std::string truncateUtf8(std::string const& in, size_t maxBytes) {
     if (in.size() <= maxBytes) return in;

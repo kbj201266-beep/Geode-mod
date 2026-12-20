@@ -79,59 +79,63 @@ StylePreset makePreset(
 
 } // namespace
 
-// The six styles. Each one is tuned to look like the real level (palette, mood and its typical decoration).
-// Aliases are matched in lowercase; ASCII aliases must be whole words.
+// The six styles. Each one is tuned to look like the real level: palette, mood and its typical decoration.
+// Aliases are lowercase English; the offline parser also accepts small typos.
 std::vector<StylePreset> const& stylePresets() {
     static std::vector<StylePreset> const presets = [] {
         std::vector<StylePreset> list;
         list.push_back(makePreset(
-            "nine-circles", "Nine Circles", "빨강·검정·흰색, 크게 도는 원, 비트마다 번쩍이는 빨간 배경",
+            "nine-circles", "Nine Circles",
+            "red, black and white, big spinning circles, and the background flashes red on every beat",
             "Zobros' Nine Circles, the level the whole nine circles genre copies: black background and ground that "
             "flash red on every beat (strobing in the wave part), black blocks with white outlines, big red and "
             "white circles spinning behind the gameplay. Only red, black and white.",
-            {"nine circles", "nine circle", "ninecircles", "nincircles", "nine-circles", "9 circles", "9circles",
-             "나인서클", "나인 서클", "나인써클", "나인 써클"},
-            {"#0A0000", "#000000", "#FF1A1A", "#FFFFFF", "#FFFFFF", "#000000", "#FFFFFF", "#E00000", "#FFFFFF", "#FF0000"},
-            Look{7, 6, 3, 9, 0, GlowMode::On, Motif::None, 0}));
+            {"nine circles", "nine circle", "ninecircles", "9 circles", "9circles"},
+            {"#0D0000", "#000000", "#FF2A2A", "#FFFFFF", "#FFFFFF", "#000000", "#FFFFFF", "#FF0000", "#FFFFFF", "#FF0000"},
+            Look{8, 7, 4, 10, 0, GlowMode::On, Motif::None, 0}));
         list.push_back(makePreset(
-            "sakupen-circles", "Sakupen Circles", "나인 서클 계열의 더 빡센 버전: 원이 더 많고 빠름, 남색·파랑·빨강",
+            "sakupen-circles", "Sakupen Circles",
+            "a harder nine circles look: more and faster circles, deep navy with blue and red",
             "Sakupen Circles by Diamond, a harder level of the nine circles genre: the Nine Circles look (black "
             "blocks with white outlines, strobing pulses) with more and faster spinning circles. This preset uses a "
-            "dark navy background, blue circles and red spikes.",
-            {"sakupen circles", "sakupen circle", "sakupencircles", "sakupen-circles", "sakupen",
-             "사쿠펜서클", "사쿠펜 서클", "사쿠펜써클", "사쿠펜 써클", "사쿠펜"},
-            {"#00040F", "#000000", "#00B4FF", "#FFFFFF", "#FFFFFF", "#000000", "#FF2A2A", "#0066FF", "#FF3030", "#0040FF"},
-            Look{9, 8, 4, 10, 3, GlowMode::On, Motif::None, 0}));
+            "deep navy background, blue circles and red spikes.",
+            {"sakupen circles", "sakupen circle", "sakupencircles", "sakupen"},
+            {"#000616", "#000000", "#1EC8FF", "#FFFFFF", "#FFFFFF", "#000000", "#FF2A2A", "#0A6CFF", "#FF2F4F", "#0050FF"},
+            Look{10, 9, 5, 10, 3, GlowMode::On, Motif::None, 0}));
         list.push_back(makePreset(
-            "slaughterhouse", "Slaughterhouse", "핏빛 빨강·검정, 톱니 이빨, 흘러내리는 피, 묵직한 펄스",
+            "slaughterhouse", "Slaughterhouse",
+            "blood red and black with grinder teeth, dripping blood and spinning saws",
             "IcEDCave's Slaughterhouse: a dark, terrifying, gory look. Near-black background, blood-red blocks and "
-            "lights, jagged grinder teeth along the ground and the ceiling, dripping blood, a few spinning saws, "
-            "heavy pulses.",
-            {"slaughterhouse", "slaughter house", "slaughter", "슬로터하우스", "슬로터 하우스", "슬러터하우스", "슬로터",
-             "도살장"},
-            {"#0C0000", "#050000", "#A00000", "#FFFFFF", "#C40000", "#140000", "#FFFFFF", "#6A0000", "#FF2B2B", "#8A0000"},
-            Look{2, 7, 5, 7, 1, GlowMode::Off, Motif::Thorns, 7}));
+            "lights, jagged grinder teeth along the ground and the ceiling, dripping blood, spinning saws, heavy "
+            "pulses.",
+            {"slaughterhouse", "slaughter house", "slaughter"},
+            {"#100000", "#060000", "#D00000", "#FFFFFF", "#E00000", "#1A0000", "#FFFFFF", "#8A0000", "#FF1E1E", "#B00000"},
+            Look{3, 8, 6, 8, 1, GlowMode::On, Motif::Thorns, 9}));
         list.push_back(makePreset(
-            "tidal-wave", "Tidal Wave", "쨍한 하늘색·주황·보라, 출렁이는 파도, 평평한 블록, 물방울",
+            "tidal-wave", "Tidal Wave",
+            "bright sky blue, orange and purple with flowing water waves and bubbles",
             "OniLink's Tidal Wave: very vibrant, saturated colors (sky blue, orange and yellow, purple), flat block "
             "decoration with little depth, flowing water waves in the background and bubbles.",
-            {"tidal wave", "tidalwave", "tidal-wave", "tidal", "타이달웨이브", "타이달 웨이브", "타이달"},
-            {"#1E9BFF", "#4A1FA8", "#FFD23F", "#FFFFFF", "#FF8C1A", "#5B23C8", "#FFFFFF", "#BDF4FF", "#FFFFFF", "#FFE08A"},
-            Look{0, 0, 5, 5, 3, GlowMode::Off, Motif::Waves, 7}));
+            {"tidal wave", "tidalwave", "tidal"},
+            {"#1593FF", "#4718B8", "#FFD000", "#FFFFFF", "#FF7A00", "#5A1FD6", "#FFFFFF", "#A8F1FF", "#FFFFFF", "#FFE066"},
+            Look{0, 0, 7, 6, 3, GlowMode::Off, Motif::Waves, 9}));
         list.push_back(makePreset(
-            "grief", "Grief", "거의 검정·짙은 회색, 빨강·흰색 네온 빛줄기, 지옥 같은 분위기",
+            "grief", "Grief",
+            "near black and charcoal, lit by red and white neon beams",
             "Grief, the hell-style successor of Ice Carbon Diablo X: cinematic, near-black and charcoal tones lit by "
             "red and white neon lines that give a constant sense of danger, embers in the air.",
-            {"grief", "그리프", "그리이프"},
-            {"#0A0A0C", "#18181C", "#FF2424", "#FFFFFF", "#F0F0F0", "#121215", "#FF2424", "#FF1E1E", "#FFFFFF", "#3C0000"},
-            Look{0, 0, 5, 6, 1, GlowMode::On, Motif::Neon, 6}));
+            {"grief"},
+            {"#08080A", "#16161A", "#FF1A1A", "#FFFFFF", "#FFFFFF", "#101013", "#FF1A1A", "#FF0A0A", "#FFFFFF", "#4A0000"},
+            Look{0, 0, 6, 7, 1, GlowMode::On, Motif::Neon, 9}));
         list.push_back(makePreset(
-            "amethyst", "Amethyst", "자수정 보라·라일락, 바닥과 천장의 크리스탈, 반짝이",
-            "Amethyst: a purple gemstone theme. Deep violet background, amethyst-purple blocks with light lilac "
-            "highlights, crystal clusters growing from the ground and hanging from the ceiling, glittering sparkles.",
-            {"amethyst", "아메시스트", "아메지스트", "아메티스트", "자수정"},
-            {"#12001F", "#1C0030", "#D6A3FF", "#FFFFFF", "#B266FF", "#22003F", "#E8C8FF", "#9D4EDD", "#E8C8FF", "#7B2CBF"},
-            Look{0, 0, 4, 5, 1, GlowMode::On, Motif::Crystals, 7}));
+            "amethyst", "Amethyst",
+            "deep purple and magenta with big glowing crystal clusters and sparkles",
+            "Amethyst: a purple gemstone theme. Deep purple background, vivid amethyst blocks with pink-lilac "
+            "highlights, big faceted crystal clusters growing from the ground and hanging from the ceiling, "
+            "floating crystals and glittering sparkles.",
+            {"amethyst", "amethist", "amythest", "amethyst crystal"},
+            {"#1B0036", "#0E001F", "#F08CFF", "#FFFFFF", "#C04BFF", "#2B0059", "#FFB3F5", "#9B2CFF", "#FF6BE6", "#C800FF"},
+            Look{0, 0, 7, 6, 2, GlowMode::On, Motif::Crystals, 9}));
         return list;
     }();
     return presets;
@@ -246,22 +250,23 @@ Plan applyPreset(StylePreset const& preset, Plan const& base) {
     plan.action = Action::Design;
     plan.hasStyle = true;
     plan.gen = GenMode::None;
-    plan.reply = preset.name + " 스타일로 꾸밀게요! (" + preset.blurb + ")";
+    plan.reply = preset.name + " style: " + preset.blurb + ".";
     return plan;
 }
 
 std::string helpText() {
     std::string text =
-        "이렇게 말해보세요!\n"
-        "- nine circles 스타일처럼 만들어줘\n"
-        "- tidal wave 말고 grief 느낌으로\n"
-        "- 배경은 검정, 가시는 빨갛게\n"
-        "- 원 더 많이, 더 빨리 돌게 해줘\n"
-        "- 펄스 빼줘 / 파티클 줄여줘 / 글로우 꺼줘\n"
-        "- 웨이브 구간 100칸 어렵게 만들어줘\n"
-        "- 되돌려줘 / 장식 지워줘\n"
-        "블록을 선택하고 말하면 그 부분만 꾸며요.\n"
-        "스타일: ";
+        "Things you can say:\n"
+        "- make it like amethyst (or any style below)\n"
+        "- grief instead of tidal wave\n"
+        "- black background, red spikes, pink circles\n"
+        "- more circles, spin faster / no pulses / fewer particles\n"
+        "- more intense / calmer / darker / brighter\n"
+        "- more crystals / add neon beams / water waves\n"
+        "- add a hard wave part / ship part 100 blocks long\n"
+        "- bpm 150 / undo / clear\n"
+        "Select blocks first to change only that part.\n"
+        "Styles: ";
     bool first = true;
     for (auto const& preset : stylePresets()) {
         if (!first) text += ", ";
@@ -272,32 +277,34 @@ std::string helpText() {
 }
 
 std::string describePlan(Plan const& plan) {
-    std::string text = plan.styleName;
+    std::string text = plan.styleName + ":";
+    bool first = true;
     auto add = [&](char const* label, int value) {
-        text += " · ";
+        text += first ? " " : ", ";
+        first = false;
         text += label;
         text += " ";
         text += std::to_string(value);
     };
-    add("원", plan.rings);
-    add("회전", plan.ringSpin);
-    add("파티클", plan.particles);
-    add("펄스", plan.beatPulse);
-    add("색변화", plan.colorShift);
+    add("circles", plan.rings);
+    add("spin", plan.ringSpin);
+    add("particles", plan.particles);
+    add("pulses", plan.beatPulse);
+    add("color shifts", plan.colorShift);
     if (plan.motif != Motif::None && plan.motifAmount > 0) {
-        char const* label = "장식";
+        char const* label = "decoration";
         switch (plan.motif) {
-            case Motif::Thorns: label = "톱니"; break;
-            case Motif::Waves: label = "파도"; break;
-            case Motif::Crystals: label = "크리스탈"; break;
-            case Motif::Neon: label = "네온"; break;
+            case Motif::Thorns: label = "teeth"; break;
+            case Motif::Waves: label = "waves"; break;
+            case Motif::Crystals: label = "crystals"; break;
+            case Motif::Neon: label = "neon"; break;
             default: break;
         }
         add(label, plan.motifAmount);
     }
-    if (plan.rainbow) text += " · 무지개";
-    if (plan.glow == GlowMode::On) text += " · 글로우 켬";
-    else if (plan.glow == GlowMode::Off) text += " · 글로우 끔";
+    if (plan.rainbow) text += ", rainbow";
+    if (plan.glow == GlowMode::On) text += ", glow on";
+    else if (plan.glow == GlowMode::Off) text += ", glow off";
     return text;
 }
 

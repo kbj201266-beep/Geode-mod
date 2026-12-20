@@ -39,9 +39,11 @@ constexpr int kChSpike = 993;
 constexpr int kChDecoA = 994;
 constexpr int kChDecoB = 995;
 constexpr int kChAccent = 996;
+constexpr int kChBackShape = 997;  // big faint shapes far behind, for depth
 
 // Object IDs
 constexpr int kObjBlock = 1;
+constexpr int kObjSquare = 211;  // plain filled square (no outline): every decoration shape is made of these
 constexpr int kObjSpike = 8;
 constexpr int kObjColorTrigger = 899;
 constexpr int kObjPulseTrigger = 1006;
@@ -111,6 +113,10 @@ public:
     // don't fade, don't enter, no glow
     ObjStr& decoFlags() {
         return setInt(64, 1).setInt(67, 1).setInt(96, 1);
+    }
+    // don't fade, don't enter, but keep the glow (for shapes that should shine)
+    ObjStr& glowFlags() {
+        return setInt(64, 1).setInt(67, 1);
     }
     std::string const& str() const {
         return m_str;

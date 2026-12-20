@@ -1,4 +1,4 @@
-// Offline mode: understands Korean and English keywords without any network access.
+// Offline mode: understands plain English requests without any network access, and always answers.
 #include "StyleLibrary.hpp"
 #include "TextUtil.hpp"
 
@@ -7,6 +7,7 @@
 #include <initializer_list>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 namespace aimd {
@@ -17,40 +18,25 @@ constexpr size_t kNone = std::string::npos;
 
 using Terms = std::vector<char const*>;
 
-std::string lowerAscii(std::string text) {
-    for (auto& ch : text) {
-        if (ch >= 'A' && ch <= 'Z') ch = static_cast<char>(ch - 'A' + 'a');
-    }
-    return text;
-}
-
 bool isWordByte(char c) {
-    return (c >= '0' && c <= '9') || (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z');
+    return (c >= '0' && c <= '9') || (c >= 'a' && c <= 'z');
 }
 
-bool isHangulLead(char c) {
-    auto u = static_cast<unsigned char>(c);
-    return u >= 0xEA && u <= 0xED;
-}
-
-// Syllables that may follow a standalone Korean noun: particles and a few suffixes.
-constexpr std::string_view kParticles[] = {
-    "을", "를", "이", "가", "은", "는", "도", "들", "만", "과", "와", "에",
-    "의", "색", "좀", "처", "으", "같", "풍", "느", "랑",
-};
-
-bool startsWord(std::string const& text, size_t pos) {
-    return !(pos >= 3 && isHangulLead(text[pos - 3]));
-}
-
-bool endsNoun(std::string const& text, size_t end) {
-    if (end >= text.size() || !isHangulLead(text[end])) return true;
-    if (end + 3 > text.size()) return true;
-    std::string_view next(text.data() + end, 3);
-    for (auto particle : kParticles) {
-        if (next == particle) return true;
+// Lowercase, keeps letters, digits, '#' and '?', turns everything else into single spaces.
+std::string normalize(std::string const& raw) {
+    std::string out;
+    out.reserve(raw.size());
+    for (char ch : raw) {
+        char c = ch;
+        if (c >= 'A' && c <= 'Z') c = static_cast<char>(c - 'A' + 'a');
+        if (c == '\'') continue;  // "don't" -> "dont"
+        bool keep = isWordByte(c) || c == '#' || c == '?';
+        if (!keep) c = ' ';
+        if (c == ' ' && (out.empty() || out.back() == ' ')) continue;
+        out.push_back(c);
     }
-    return false;
+    while (!out.empty() && out.back() == ' ') out.pop_back();
+    return out;
 }
 
 struct Match {
@@ -59,49 +45,30 @@ struct Match {
     bool found() const { return pos != kNone; }
 };
 
-// Finds `term` in `text`.
-// - ASCII terms must be whole words ("red" does not match "bored"); a plural "s" is allowed.
-// - '^' prefix: a short Korean noun that must stand on its own ("헬" but not "헬스").
-// - '<' prefix: a Korean word that must not continue a previous syllable ("도는" but not "속도는").
+// Finds a whole-word term. A plural "s"/"es" is allowed unless the term starts with '='.
 Match findTerm(std::string const& text, std::string_view term, size_t from = 0) {
-    bool noun = false;
-    bool wordStart = false;
-    if (!term.empty() && term.front() == '^') {
-        noun = true;
-        term.remove_prefix(1);
-    }
-    else if (!term.empty() && term.front() == '<') {
-        wordStart = true;
+    bool exact = false;
+    if (!term.empty() && term.front() == '=') {
+        exact = true;
         term.remove_prefix(1);
     }
     if (term.empty()) return {};
-    bool ascii = true;
-    for (char ch : term) {
-        if (static_cast<unsigned char>(ch) >= 0x80) {
-            ascii = false;
-            break;
-        }
-    }
     size_t pos = text.find(term, from);
     while (pos != kNone) {
         size_t end = pos + term.size();
-        bool ok = true;
-        if (ascii) {
-            bool leftOk = pos == 0 || !isWordByte(text[pos - 1]);
-            bool rightOk = end >= text.size() || !isWordByte(text[end]);
-            if (!rightOk && text[end] == 's' && (end + 1 >= text.size() || !isWordByte(text[end + 1]))) {
-                rightOk = true;
-                end += 1;
+        bool leftOk = pos == 0 || !isWordByte(text[pos - 1]);
+        bool rightOk = end >= text.size() || !isWordByte(text[end]);
+        if (!rightOk && !exact) {
+            for (std::string_view suffix : {"s", "es"}) {
+                size_t e = end + suffix.size();
+                if (text.compare(end, suffix.size(), suffix) == 0 && (e >= text.size() || !isWordByte(text[e]))) {
+                    rightOk = true;
+                    end = e;
+                    break;
+                }
             }
-            ok = leftOk && rightOk;
         }
-        else if (noun) {
-            ok = startsWord(text, pos) && endsNoun(text, end);
-        }
-        else if (wordStart) {
-            ok = startsWord(text, pos);
-        }
-        if (ok) return Match{pos, end - pos};
+        if (leftOk && rightOk) return Match{pos, end - pos};
         pos = text.find(term, pos + 1);
     }
     return {};
@@ -112,6 +79,20 @@ bool hasAny(std::string const& text, Terms const& terms) {
         if (findTerm(text, term).found()) return true;
     }
     return false;
+}
+
+void blankOut(std::string& text, size_t pos, size_t len) {
+    text.replace(pos, len, std::string(len, ' '));
+}
+
+void blankTerms(std::string& text, Terms const& terms) {
+    for (auto term : terms) {
+        while (true) {
+            Match m = findTerm(text, term);
+            if (!m.found()) break;
+            blankOut(text, m.pos, m.len);
+        }
+    }
 }
 
 struct Hit {
@@ -147,6 +128,22 @@ std::vector<Hit> collectHits(std::string const& text, std::vector<Entry> const& 
     return out;
 }
 
+// Edit distance, for small typos in style names ("nincircles", "slaughterhose").
+int editDistance(std::string_view a, std::string_view b) {
+    std::vector<int> prev(b.size() + 1);
+    std::vector<int> cur(b.size() + 1);
+    for (size_t j = 0; j <= b.size(); ++j) prev[j] = static_cast<int>(j);
+    for (size_t i = 1; i <= a.size(); ++i) {
+        cur[0] = static_cast<int>(i);
+        for (size_t j = 1; j <= b.size(); ++j) {
+            int cost = a[i - 1] == b[j - 1] ? 0 : 1;
+            cur[j] = std::min<int>(std::min<int>(prev[j] + 1, cur[j - 1] + 1), prev[j - 1] + cost);
+        }
+        std::swap(prev, cur);
+    }
+    return prev[b.size()];
+}
+
 // ---------------------------------------------------------------- word lists
 
 struct ColorWord {
@@ -157,40 +154,32 @@ struct ColorWord {
 
 std::vector<ColorWord> const& colorWords() {
     static std::vector<ColorWord> const words = {
-        {"빨간색", Rgb{255, 32, 32}, {"빨강", "빨간", "빨갛", "붉은", "붉게", "레드", "red"}},
-        {"주황색", Rgb{255, 140, 0}, {"주황", "오렌지", "orange"}},
-        {"노란색", Rgb{255, 224, 0}, {"노랑", "노란", "노랗", "옐로", "yellow"}},
-        {"초록색", Rgb{32, 224, 64}, {"초록", "녹색", "연두", "green"}},
-        {"하늘색", Rgb{0, 229, 255}, {"하늘색", "청록", "민트", "cyan", "aqua", "teal", "mint"}},
-        {"파란색", Rgb{32, 96, 255}, {"파랑", "파란", "파랗", "푸른", "푸르", "블루", "blue"}},
-        {"남색", Rgb{26, 35, 126}, {"남색", "네이비", "navy"}},
-        {"보라색", Rgb{156, 39, 255}, {"보라", "퍼플", "purple", "violet"}},
-        {"분홍색", Rgb{255, 79, 200}, {"분홍", "핑크", "pink", "magenta"}},
-        {"흰색", Rgb{255, 255, 255}, {"흰", "하얀", "하양", "하얗", "화이트", "white"}},
-        {"검은색", Rgb{0, 0, 0}, {"검정", "검은", "검게", "까만", "까맣", "블랙", "black"}},
-        {"회색", Rgb{128, 128, 128}, {"회색", "그레이", "gray", "grey"}},
-        {"금색", Rgb{255, 196, 0}, {"금색", "황금", "골드", "gold"}},
+        {"dark red", Rgb{150, 0, 0}, {"dark red", "blood red", "maroon", "crimson"}},
+        {"red", Rgb{255, 30, 30}, {"red", "scarlet"}},
+        {"orange", Rgb{255, 130, 0}, {"orange"}},
+        {"yellow", Rgb{255, 220, 0}, {"yellow"}},
+        {"gold", Rgb{255, 190, 0}, {"gold", "golden"}},
+        {"lime", Rgb{140, 255, 0}, {"lime"}},
+        {"green", Rgb{20, 220, 70}, {"green", "emerald"}},
+        {"cyan", Rgb{0, 225, 255}, {"cyan", "aqua", "turquoise", "teal", "mint"}},
+        {"sky blue", Rgb{40, 170, 255}, {"sky blue", "light blue"}},
+        {"blue", Rgb{20, 90, 255}, {"blue"}},
+        {"navy", Rgb{12, 20, 110}, {"navy", "dark blue"}},
+        {"indigo", Rgb{75, 0, 200}, {"indigo"}},
+        {"purple", Rgb{150, 30, 255}, {"purple", "violet", "amethyst purple"}},
+        {"lavender", Rgb{200, 160, 255}, {"lavender", "lilac"}},
+        {"magenta", Rgb{255, 0, 210}, {"magenta", "fuchsia"}},
+        {"pink", Rgb{255, 90, 200}, {"pink", "rose"}},
+        {"white", Rgb{255, 255, 255}, {"white"}},
+        {"silver", Rgb{190, 190, 200}, {"silver"}},
+        {"gray", Rgb{110, 110, 115}, {"gray", "grey", "charcoal"}},
+        {"black", Rgb{0, 0, 0}, {"black"}},
+        {"brown", Rgb{120, 70, 30}, {"brown"}},
     };
     return words;
 }
 
-// Color words that come before the noun they describe ("빨간 가시", "red spikes").
-bool isModifierTerm(std::string_view term) {
-    bool ascii = true;
-    for (char ch : term) {
-        if (static_cast<unsigned char>(ch) >= 0x80) {
-            ascii = false;
-            break;
-        }
-    }
-    if (ascii) return true;
-    for (std::string_view m : {"빨간", "파란", "노란", "하얀", "검은", "까만", "푸른", "붉은", "흰"}) {
-        if (term == m) return true;
-    }
-    return false;
-}
-
-enum class Target { BG, Ground, Line, Block, Fill, Spike, Ring, Particle, Pulse };
+enum class Target { BG, Ground, Line, Block, Fill, Spike, Ring, Particle, Pulse, Deco };
 
 struct TargetWord {
     Target target;
@@ -200,20 +189,23 @@ struct TargetWord {
 
 std::vector<TargetWord> const& targetWords() {
     static std::vector<TargetWord> const words = {
-        {Target::BG, "배경", {"배경", "background", "bg"}},
-        {Target::Ground, "바닥", {"바닥", "^땅", "ground", "floor", "그라운드"}},
-        {Target::Line, "라인", {"라인", "line", "선 색", "선색", "^선"}},
-        {Target::Block, "블록", {"블록", "블럭", "block", "테두리", "outline"}},
-        {Target::Fill, "블록 안쪽", {"안쪽", "채우기", "fill"}},
-        {Target::Spike, "가시", {"가시", "스파이크", "spike", "장애물"}},
-        {Target::Ring, "원", {"^원", "^링", "서클", "동그라미", "ring", "circle"}},
-        {Target::Particle, "파티클", {"파티클", "^별", "입자", "particle", "star"}},
-        {Target::Pulse, "펄스", {"펄스", "번쩍", "pulse", "flash"}},
+        {Target::BG, "background", {"background", "bg", "=sky", "backdrop"}},
+        {Target::Ground, "ground", {"ground", "floor"}},
+        {Target::Line, "line", {"=line", "ground line"}},
+        {Target::Block, "blocks", {"block", "outline", "platform", "wall"}},
+        {Target::Fill, "block fill", {"fill", "inside", "inner", "detail"}},
+        {Target::Spike, "spikes", {"spike", "obstacle", "hazard"}},
+        {Target::Ring, "circles", {"circle", "ring", "orb", "saw"}},
+        {Target::Particle, "particles", {"particle", "star", "sparkle", "dot", "ember", "bubble", "glitter"}},
+        {Target::Pulse, "pulses", {"pulse", "flash", "strobe"}},
+        {Target::Deco, "decoration", {"deco", "decoration", "crystal", "gem", "beam", "laser", "neon", "teeth",
+                                      "thorn", "water", "waves"}},
     };
     return words;
 }
 
-enum class Feature { Rings, Spin, Particles, Pulse, Shift, Glow };
+enum class Feature { Rings, Spin, Particles, Pulse, Shift, Glow, Rainbow, Crystals, Thorns, Waves, Neon };
+constexpr size_t kFeatureCount = 11;
 
 struct FeatureWord {
     Feature feature;
@@ -223,50 +215,120 @@ struct FeatureWord {
 
 std::vector<FeatureWord> const& featureWords() {
     static std::vector<FeatureWord> const words = {
-        {Feature::Rings, "원", {"^원", "원형", "동그라미", "^링", "서클", "ring", "circle"}},
-        {Feature::Spin, "회전", {"회전", "돌아", "<도는", "돌게", "빙글", "spin", "spinning", "rotate", "rotation"}},
-        {Feature::Particles, "파티클", {"파티클", "^별", "별빛", "입자", "반짝", "눈송이", "particle", "star", "snow", "sparkle"}},
-        {Feature::Pulse, "펄스", {"펄스", "비트", "번쩍", "깜빡", "pulse", "beat", "flash"}},
-        {Feature::Shift, "색 변화", {"색 변화", "색변화", "색이 바뀌", "색 바뀌", "색깔 변화", "색깔이 바뀌", "색깔 바뀌",
-                                     "color shift", "colour shift", "color change"}},
-        {Feature::Glow, "글로우", {"글로우", "glow", "빛나", "발광"}},
+        {Feature::Rings, "circles", {"circle", "ring", "orb"}},
+        {Feature::Spin, "spin", {"spin", "spinning", "rotate", "rotation", "rotating"}},
+        {Feature::Particles, "particles", {"particle", "star", "sparkle", "glitter", "dot", "ember", "bubble"}},
+        {Feature::Pulse, "pulses", {"pulse", "flash", "flashing", "strobe", "strobing", "beat"}},
+        {Feature::Shift, "color shifts", {"color shift", "colour shift", "color change", "colour change",
+                                          "changing color", "changing colour"}},
+        {Feature::Glow, "glow", {"glow", "glowing", "shine", "shiny"}},
+        {Feature::Rainbow, "rainbow", {"rainbow", "rgb", "multicolor", "multicolour"}},
+        {Feature::Crystals, "crystals", {"crystal", "gem", "gemstone", "shard", "jewel"}},
+        {Feature::Thorns, "teeth", {"teeth", "tooth", "thorn", "grinder", "saw", "blood", "drip", "gore", "hook"}},
+        {Feature::Waves, "waves", {"=waves", "water", "ocean wave", "sea wave", "water wave"}},
+        {Feature::Neon, "neon", {"neon", "beam", "laser", "light beam", "=lights"}},
     };
     return words;
 }
 
-Terms const kHelpWords = {"help", "도움말", "사용법", "명령어", "뭐 할 수", "뭘 할 수", "무엇을 할 수", "어떻게 써", "어떻게 사용"};
-Terms const kUndoWords = {"undo", "되돌", "실행 취소", "실행취소", "원래대로", "취소해", "취소 해", "ctrl+z"};
-Terms const kClearWords = {"clear", "초기화", "장식 지워", "장식 삭제", "장식 없애", "장식 다 지워", "데코 지워", "데코 삭제",
-                           "다 지워", "전부 지워", "모두 지워", "싹 지워", "다 없애", "전부 없애", "remove all", "delete all"};
-Terms const kHelloWords = {"안녕", "하이", "hello", "hi", "hey", "ㅎㅇ"};
-Terms const kThanksWords = {"고마워", "고맙", "감사", "thanks", "thank", "땡큐", "ㄱㅅ"};
-Terms const kVagueWords = {"꾸며", "꾸미", "꾸밀", "디자인", "멋지게", "멋있게", "예쁘게", "이쁘게", "화려하게", "아무거나",
-                           "design", "decorate", "pretty", "cool", "beautiful", "스타일", "style"};
-Terms const kOtherWords = {"바꿔", "다른", "change", "another", "random", "랜덤"};
-Terms const kGenIntentWords = {"구간", "만들", "생성", "추가", "넣어", "넣기", "이어", "칸", "블록", "블럭", "레벨", "맵",
-                               "길게", "짧게", "어렵게", "쉽게", "section", "part", "make", "generate", "create",
-                               "add", "build", "level", "map"};
-Terms const kDarkWords = {"어둡", "어두운", "다크", "dark", "darker"};
-Terms const kBrightWords = {"밝게", "밝은", "밝아", "환하게", "bright", "brighter", "lighter"};
+Terms const kHelpWords = {"help", "command", "commands", "what can you do", "what do you do", "how do i", "how to",
+                          "how does this work", "options", "instructions", "tutorial", "guide"};
+Terms const kUndoWords = {"undo", "go back", "revert", "ctrl z", "take it back", "put it back", "previous one"};
+Terms const kClearWords = {"clear", "remove all", "delete all", "remove everything", "delete everything", "wipe",
+                           "reset", "erase", "remove the decoration", "remove decoration", "delete decoration",
+                           "clean up", "start over"};
+Terms const kHelloWords = {"hello", "=hi", "=hey", "=yo", "hiya", "sup", "good morning", "good evening", "greetings",
+                           "howdy"};
+Terms const kThanksWords = {"thanks", "thank you", "thx", "=ty", "appreciate"};
+Terms const kPraiseWords = {"nice", "cool", "awesome", "great", "amazing", "perfect", "love it", "love this", "good job",
+                            "wow", "beautiful", "gorgeous", "sick", "fire", "lit", "epic", "goated", "looks good"};
+Terms const kComplainWords = {"ugly", "bad", "boring", "worse", "terrible", "awful", "hate", "meh", "not good",
+                              "dont like", "do not like", "bland", "plain", "dull", "weird", "wrong", "not the same",
+                              "doesnt look", "does not look", "not like", "nothing like"};
+Terms const kImproveWords = {"prettier", "better", "nicer", "cooler", "improve", "upgrade", "polish", "fancier",
+                             "more detail", "more detailed", "more beautiful", "make it pretty", "make it beautiful",
+                             "make it good", "look good", "more professional"};
+Terms const kIntenseWords = {"intense", "intensity", "bolder", "bold", "stronger", "richer", "rich", "vivid", "vibrant",
+                             "saturated", "deeper", "punchier", "crazier", "crazy", "insane", "extreme", "flashy",
+                             "more color", "more colour", "colorful", "colourful", "brighter colors", "hype", "louder",
+                             "heavier", "more contrast"};
+Terms const kCalmWords = {"calmer", "calm", "softer", "soft", "subtle", "simpler", "simple", "cleaner", "clean",
+                          "minimal", "minimalist", "less busy", "toned down", "tone it down", "chill", "relaxed",
+                          "lighter deco", "less stuff", "too much", "too busy"};
+Terms const kRerollWords = {"again", "reroll", "re roll", "redo", "another one", "different layout", "shuffle",
+                            "randomize", "new layout", "try again", "regenerate", "one more time", "remix"};
+Terms const kRandomStyleWords = {"random style", "surprise me", "any style", "random", "you choose", "you pick",
+                                 "your choice", "dealers choice", "whatever"};
+Terms const kRecommendWords = {"recommend", "suggest", "which style", "what style", "best style", "favorite",
+                               "favourite", "which one", "what should"};
+Terms const kListWords = {"list", "styles", "what styles", "show styles", "all styles", "available"};
+Terms const kVagueWords = {"design", "decorate", "deco", "style", "make it look", "make my level", "make the level",
+                           "do something", "do it", "go", "start", "begin", "beautify", "make it"};
+Terms const kOtherWords = {"another", "different", "other", "change", "switch", "next"};
+Terms const kRequestWords = {"can you", "could you", "will you", "would you", "please", "pls", "plz", "i want",
+                             "i need", "lets", "let us"};
+Terms const kGenWords = {"part", "section", "gameplay", "segment", "path", "corridor", "level part"};
+Terms const kGenVerbs = {"make", "add", "build", "create", "generate", "give me", "put", "need", "want"};
+Terms const kDarkWords = {"darker", "=dark", "dim", "dimmer", "moody", "night"};
+Terms const kBrightWords = {"brighter", "=bright", "lighter", "=light", "pastel"};
+Terms const kYesWords = {"yes", "=yeah", "=yep", "=yup", "sure", "=ok", "okay", "=k", "alright", "do it", "go ahead",
+                         "sounds good"};
+Terms const kNoWords = {"=no", "=nope", "=nah", "not now", "never mind", "nevermind", "cancel"};
+Terms const kWhoWords = {"who are you", "what are you", "your name", "are you ai", "are you a bot", "are you real",
+                         "are you claude", "who made you"};
+Terms const kHowAreYouWords = {"how are you", "how r u", "hows it going", "how is it going", "whats up", "wassup"};
+Terms const kFunnyWords = {"lol", "lmao", "haha", "hahaha", "xd", "rofl", "joke", "funny"};
+Terms const kSadWords = {"sad", "tired", "frustrated", "angry", "mad", "annoyed", "stuck"};
+Terms const kKeepWords = {"keep", "same", "leave", "unchanged"};
+Terms const kOffWords = {"=no", "remove", "without", "disable", "off", "stop", "none", "delete", "get rid", "kill",
+                         "hide", "turn off", "dont want", "do not want", "zero"};
+Terms const kDownWords = {"less", "fewer", "weaker", "reduce", "lower", "smaller", "decrease", "a bit", "a little",
+                          "slightly", "tone down"};
+Terms const kUpWords = {"more", "stronger", "lots", "lot of", "increase", "add", "bigger", "extra", "tons", "many",
+                        "plenty", "intense", "bolder", "brighter", "give me", "want", "put", "with"};
+Terms const kMaxWords = {"max", "maximum", "maxed", "all the way", "insane amount", "as many", "full"};
+Terms const kFastWords = {"faster", "fast", "quick", "quicker", "quickly", "speed up"};
+Terms const kSlowWords = {"slower", "slow", "slowly", "slow down"};
+Terms const kQuestionStarts = {"what is", "whats", "what does", "tell me about", "describe", "explain", "what about",
+                               "how does", "show me what"};
 
-Terms const kKeepWords = {"그대로", "유지", "keep"};
-Terms const kOffWords = {"없애", "없이", "없게", "없는", "없도록", "빼", "끄", "꺼", "제거", "지워", "삭제", "그만", "멈춰",
-                         "멈추", "정지", "^안", "off", "remove", "without", "disable", "no", "stop", "none"};
-Terms const kDownWords = {"덜", "적게", "줄여", "줄이", "약하게", "조금만", "살짝", "less", "fewer", "weaker", "reduce", "lower"};
-Terms const kUpWords = {"더", "많이", "많게", "늘려", "늘리", "강하게", "세게", "엄청", "추가", "more", "stronger", "lots",
-                        "increase", "add"};
-Terms const kFastWords = {"빠르게", "빨리", "빠른", "faster", "fast", "quick", "quickly"};
-Terms const kSlowWords = {"느리게", "천천히", "느린", "slower", "slow", "slowly"};
+// Themes pick a style when the user describes a mood instead of naming a level.
+struct Theme {
+    char const* preset;
+    bool strong;  // also switches away from an existing design
+    Terms terms;
+};
+
+std::vector<Theme> const& themes() {
+    static std::vector<Theme> const list = {
+        {"slaughterhouse", true, {"scary", "horror", "creepy", "gory", "bloody", "butcher", "evil", "sinister",
+                                  "terrifying", "nightmare", "spooky", "halloween"}},
+        {"grief", true, {"hell", "hellish", "inferno", "demon", "demonic", "cinematic", "apocalypse", "doom",
+                         "underworld", "danger", "dangerous", "flames"}},
+        {"tidal-wave", true, {"ocean", "sea", "beach", "summer", "tropical", "underwater", "aquatic", "island",
+                              "surf"}},
+        {"amethyst", true, {"gemstone", "jewel", "magic", "magical", "fantasy", "fairy", "royal", "mystic",
+                            "mystical", "galaxy", "dreamy"}},
+        {"sakupen-circles", true, {"chaotic", "chaos", "harder circles", "faster circles"}},
+        {"nine-circles", true, {"strobe level", "classic demon", "nine circles genre"}},
+        {"amethyst", false, {"pretty", "beautiful", "cute", "elegant", "sparkly", "lovely"}},
+        {"tidal-wave", false, {"happy", "cheerful", "fun", "bright", "colorful", "colourful", "sunny"}},
+        {"grief", false, {"dark", "serious", "moody"}},
+        {"nine-circles", false, {"intense", "extreme", "impossible", "demon level"}},
+    };
+    return list;
+}
 
 // ---------------------------------------------------------------- helpers
 
-enum class Dir { Set, Up, Down, Off, Keep };
+enum class Dir { Set, Up, Down, Off, Keep, Max };
 
 Dir directionIn(std::string const& text, size_t from, size_t to) {
     if (from >= to || from >= text.size()) return Dir::Set;
-    std::string part = text.substr(from, to - from);
+    std::string part = text.substr(from, std::min<size_t>(to, text.size()) - from);
     if (hasAny(part, kKeepWords)) return Dir::Keep;
     if (hasAny(part, kOffWords)) return Dir::Off;
+    if (hasAny(part, kMaxWords)) return Dir::Max;
     if (hasAny(part, kDownWords)) return Dir::Down;
     if (hasAny(part, kUpWords)) return Dir::Up;
     return Dir::Set;
@@ -275,27 +337,23 @@ Dir directionIn(std::string const& text, size_t from, size_t to) {
 int adjust(int value, Dir dir) {
     switch (dir) {
         case Dir::Off: return 0;
-        case Dir::Down: return value > 0 ? std::max(1, value - 3) : 0;
-        case Dir::Up: return value == 0 ? 6 : std::min(10, value + 3);
+        case Dir::Max: return 10;
+        case Dir::Down: return value > 0 ? std::max<int>(1, value - 3) : 0;
+        case Dir::Up: return value == 0 ? 6 : std::min<int>(10, value + 3);
         case Dir::Keep: return value;
-        default: return value == 0 ? 5 : value;
+        default: return value == 0 ? 6 : value;
     }
 }
 
-// Blanks out speed words (and a "더"/"덜" right before them) so that
-// "원 더 빨리 돌게" changes the spin speed, not the number of rings.
+// Blanks out speed words (and a "more"/"less" right before them) so that
+// "make the circles spin faster" changes the spin speed, not the number of circles.
 std::string stripSpeedWords(std::string text) {
     for (Terms const* list : {&kFastWords, &kSlowWords}) {
         for (auto term : *list) {
             while (true) {
                 Match m = findTerm(text, term);
                 if (!m.found()) break;
-                size_t start = m.pos;
-                size_t p = start;
-                while (p > 0 && text[p - 1] == ' ') --p;
-                if (p >= 3 && (text.compare(p - 3, 3, "더") == 0 || text.compare(p - 3, 3, "덜") == 0)) start = p - 3;
-                size_t end = m.pos + m.len;
-                text.replace(start, end - start, std::string(end - start, ' '));
+                blankOut(text, m.pos, m.len);
             }
         }
     }
@@ -307,95 +365,122 @@ int readNumberBefore(std::string const& text, size_t pos) {
     while (end > 0 && text[end - 1] == ' ') --end;
     size_t start = end;
     while (start > 0 && text[start - 1] >= '0' && text[start - 1] <= '9') --start;
-    if (start == end || end - start > 5) return 0;
+    if (start == end || end - start > 5) return -1;
     return std::atoi(text.substr(start, end - start).c_str());
 }
 
 int readNumberAfter(std::string const& text, size_t pos) {
     size_t i = pos;
-    while (i < text.size() && (text[i] == ' ' || text[i] == ':' || text[i] == '=')) ++i;
+    while (i < text.size() && text[i] == ' ') ++i;
     size_t start = i;
     while (i < text.size() && text[i] >= '0' && text[i] <= '9' && i - start < 5) ++i;
-    if (i == start) return 0;
+    if (i == start) return -1;
     return std::atoi(text.substr(start, i - start).c_str());
 }
 
 int parseBpm(std::string const& text) {
-    for (std::string_view word : {std::string_view("bpm"), std::string_view("템포"), std::string_view("tempo")}) {
-        size_t pos = text.find(word);
-        if (pos == kNone) continue;
-        int value = readNumberAfter(text, pos + word.size());
-        if (value == 0) value = readNumberBefore(text, pos);
+    for (char const* word : {"bpm", "tempo"}) {
+        Match m = findTerm(text, word);
+        if (!m.found()) continue;
+        int value = readNumberAfter(text, m.pos + m.len);
+        if (value < 0) value = readNumberBefore(text, m.pos);
         if (value >= 40 && value <= 400) return value;
     }
     return 0;
 }
 
 int parseLength(std::string const& text) {
-    for (char const* unit : {"칸", "블록", "블럭", "block", "column"}) {
-        size_t pos = text.find(unit);
-        while (pos != kNone) {
-            int value = readNumberBefore(text, pos);
-            if (value > 0) return value;
-            pos = text.find(unit, pos + 1);
-        }
+    for (char const* unit : {"block", "column", "tile"}) {
+        Match m = findTerm(text, unit);
+        if (!m.found()) continue;
+        int value = readNumberBefore(text, m.pos);
+        if (value > 0) return value;
     }
-    if (hasAny(text, {"길게", "길고", "long"})) return 140;
-    if (hasAny(text, {"짧게", "짧고", "짧은", "short"})) return 45;
+    if (hasAny(text, {"long", "longer"})) return 140;
+    if (hasAny(text, {"short", "shorter", "quick"})) return 45;
     return 0;
 }
 
 GenMode detectGen(std::string const& text) {
-    if (hasAny(text, {"wave", "웨이브"})) return GenMode::Wave;
-    if (hasAny(text, {"ship", "비행선", "비행기"})) return GenMode::Ship;
-    // "쉽" alone means ship, but "쉽게 / 쉽다 / 쉽지 ..." means "easy".
-    size_t pos = text.find("쉽");
-    while (pos != kNone) {
-        size_t end = pos + 3;
-        bool easyWord = false;
-        if (end + 3 <= text.size()) {
-            std::string_view next(text.data() + end, 3);
-            for (std::string_view s : {"게", "다", "지", "고", "네", "습", "니", "죠", "잖"}) {
-                if (next == s) easyWord = true;
-            }
-        }
-        if (!easyWord) return GenMode::Ship;
-        pos = text.find("쉽", end);
-    }
-    if (hasAny(text, {"cube", "큐브"})) return GenMode::Cube;
+    if (hasAny(text, {"=wave"})) return GenMode::Wave;
+    if (hasAny(text, {"=ship", "plane", "flying part", "fly part"})) return GenMode::Ship;
+    if (hasAny(text, {"=cube", "jumping part", "platforming"})) return GenMode::Cube;
     return GenMode::None;
 }
 
 Difficulty detectDifficulty(std::string const& text, Difficulty fallback) {
-    if (hasAny(text, {"극악", "extreme", "익스트림", "불가능", "demon", "데몬"})) return Difficulty::Extreme;
-    if (hasAny(text, {"어렵", "어려운", "hard", "하드", "고수"})) return Difficulty::Hard;
-    if (hasAny(text, {"쉽게", "쉬운", "쉽다", "easy", "초보"})) return Difficulty::Easy;
-    if (hasAny(text, {"보통", "normal", "노멀"})) return Difficulty::Normal;
+    if (hasAny(text, {"extreme", "impossible", "insane", "demon", "hardest", "brutal"})) return Difficulty::Extreme;
+    if (hasAny(text, {"hard", "harder", "difficult", "tough", "challenging"})) return Difficulty::Hard;
+    if (hasAny(text, {"easy", "easier", "simple", "beginner", "chill"})) return Difficulty::Easy;
+    if (hasAny(text, {"normal", "medium", "average"})) return Difficulty::Normal;
     return fallback;
 }
 
-char const* genModeKorean(GenMode mode) {
-    switch (mode) {
-        case GenMode::Cube: return "큐브";
-        case GenMode::Ship: return "쉽";
-        case GenMode::Wave: return "웨이브";
-        default: return "";
+bool parseHexWord(std::string const& text, size_t& pos, size_t& len, Rgb& out) {
+    size_t at = text.find('#');
+    while (at != kNone) {
+        size_t end = at + 1;
+        while (end < text.size() && isWordByte(text[end])) ++end;
+        size_t digits = end - at - 1;
+        if (digits == 6 || digits == 3) {
+            Rgb const sentinel{1, 2, 3};
+            Rgb c = parseHex(text.substr(at, end - at), sentinel);
+            if (!(c.r == 1 && c.g == 2 && c.b == 3)) {
+                pos = at;
+                len = end - at;
+                out = c;
+                return true;
+            }
+        }
+        at = text.find('#', end);
     }
+    return false;
 }
 
-char const* difficultyKorean(Difficulty difficulty) {
-    switch (difficulty) {
-        case Difficulty::Easy: return "쉬움";
-        case Difficulty::Hard: return "어려움";
-        case Difficulty::Extreme: return "극악";
-        default: return "보통";
+Rgb saturate(Rgb c, float satMul, float valMul) {
+    float h = 0.f, s = 0.f, v = 0.f;
+    toHsv(c, h, s, v);
+    if (s < .08f) return scaleColor(c, valMul);  // keep black, white and grays neutral
+    return fromHsv(h, std::min<float>(1.f, s * satMul), std::min<float>(1.f, v * valMul));
+}
+
+// Stronger colors and more of everything the style already has.
+void intensify(Plan& plan) {
+    auto& c = plan.colors;
+    for (Rgb* color : {&c.line, &c.blockMain, &c.spike, &c.decoA, &c.decoB, &c.pulse, &c.object}) {
+        *color = saturate(*color, 1.3f, 1.1f);
     }
+    c.bg = saturate(c.bg, 1.25f, .8f);
+    c.ground = saturate(c.ground, 1.2f, .75f);
+    c.blockDetail = saturate(c.blockDetail, 1.2f, .8f);
+    if (plan.rings > 0) plan.rings = std::min<int>(10, plan.rings + 2);
+    if (plan.rings > 0) plan.ringSpin = std::min<int>(10, std::max<int>(plan.ringSpin, 5) + 1);
+    plan.particles = std::min<int>(10, std::max<int>(plan.particles, 3) + 2);
+    plan.beatPulse = std::min<int>(10, std::max<int>(plan.beatPulse, 4) + 2);
+    if (plan.motif != Motif::None) plan.motifAmount = std::min<int>(10, std::max<int>(plan.motifAmount, 5) + 2);
+    plan.glow = GlowMode::On;
+    plan.levelColors |= kColorAll;
+    plan.recolor = true;
+}
+
+void calmDown(Plan& plan) {
+    auto& c = plan.colors;
+    for (Rgb* color : {&c.line, &c.blockMain, &c.spike, &c.decoA, &c.decoB, &c.pulse, &c.object, &c.bg, &c.ground}) {
+        *color = saturate(*color, .7f, 1.f);
+    }
+    plan.rings = plan.rings > 0 ? std::max<int>(1, plan.rings - 3) : 0;
+    plan.ringSpin = plan.ringSpin > 0 ? std::max<int>(1, plan.ringSpin - 3) : 0;
+    plan.particles = std::max<int>(0, plan.particles - 3);
+    plan.beatPulse = std::max<int>(0, plan.beatPulse - 4);
+    plan.colorShift = std::max<int>(0, plan.colorShift - 2);
+    if (plan.motif != Motif::None) plan.motifAmount = std::max<int>(2, plan.motifAmount - 3);
+    plan.levelColors |= kColorAll;
 }
 
 void applyAccent(Plan& plan, Rgb color) {
     auto& c = plan.colors;
     Rgb const white{255, 255, 255};
-    if (color.r == 0 && color.g == 0 && color.b == 0) {
+    if (lumaOf(color) < .08f) {
         c.bg = color;
         c.ground = color;
         plan.levelColors |= kColorBG | kColorGround;
@@ -405,21 +490,18 @@ void applyAccent(Plan& plan, Rgb color) {
     c.object = color;
     c.line = color;
     c.spike = mixColor(color, white, .35f);
-    c.decoA = scaleColor(color, .75f);
-    c.decoB = mixColor(color, white, .4f);
-    c.pulse = scaleColor(color, .45f);
-    plan.levelColors |= kColorLine | kColorObject;
+    c.decoA = color;
+    c.decoB = mixColor(color, white, .45f);
+    c.pulse = scaleColor(color, .55f);
+    c.bg = mixColor(Rgb{6, 6, 10}, color, .12f);
+    c.ground = mixColor(Rgb{0, 0, 0}, color, .08f);
+    plan.levelColors |= kColorAll;
     plan.recolor = true;
-    // keep bright blocks readable on a bright background
-    if (lumaOf(color) > .7f && lumaOf(c.bg) > .6f) {
-        c.bg = scaleColor(c.bg, .15f);
-        c.ground = scaleColor(c.ground, .15f);
-        plan.levelColors |= kColorBG | kColorGround;
-    }
 }
 
 void applyTarget(Plan& plan, Target target, Rgb color) {
     auto& c = plan.colors;
+    Rgb const white{255, 255, 255};
     switch (target) {
         case Target::BG:
             c.bg = color;
@@ -450,17 +532,21 @@ void applyTarget(Plan& plan, Target target, Rgb color) {
         case Target::Ring:
             c.decoA = color;
             if (plan.rings == 0) {
-                plan.rings = 5;
-                plan.ringSpin = std::max(plan.ringSpin, 4);
+                plan.rings = 6;
+                plan.ringSpin = std::max<int>(plan.ringSpin, 5);
             }
             break;
         case Target::Particle:
             c.decoB = color;
-            if (plan.particles == 0) plan.particles = 5;
+            if (plan.particles == 0) plan.particles = 6;
             break;
         case Target::Pulse:
             c.pulse = color;
-            if (plan.beatPulse == 0) plan.beatPulse = 5;
+            if (plan.beatPulse == 0) plan.beatPulse = 6;
+            break;
+        case Target::Deco:
+            c.decoA = color;
+            c.decoB = mixColor(color, white, .45f);
             break;
     }
 }
@@ -474,65 +560,236 @@ std::string joinNotes(std::vector<std::string> const& notes) {
     return out;
 }
 
-} // namespace
-
-Plan parseOffline(std::string const& rawText, Plan const& base, bool fresh) {
-    std::string text = lowerAscii(trimText(rawText));
-    Plan plan = base;
-    plan.reply.clear();
-    plan.action = Action::Chat;
-    plan.gen = GenMode::None;
-
-    if (text.empty()) {
-        plan.reply = "무엇을 할지 말해주세요! 예: nine circles 스타일처럼 만들어줘";
-        return plan;
+std::string styleList() {
+    std::string out;
+    auto const& presets = stylePresets();
+    for (size_t i = 0; i < presets.size(); ++i) {
+        if (i > 0) out += i + 1 == presets.size() ? " and " : ", ";
+        out += presets[i].name;
     }
-    if (hasAny(text, kHelpWords)) {
-        plan.reply = helpText();
-        return plan;
-    }
-    if (hasAny(text, kUndoWords)) {
-        plan.action = Action::Undo;
-        plan.reply = "마지막 작업을 되돌릴게요.";
-        return plan;
-    }
+    return out;
+}
 
-    // ---- style name ("X 말고 Y" / "X 대신 Y" means Y)
-    bool preferLast = hasAny(text, {"말고", "대신", "아니라", "아니고"});
-    StylePreset const* style = nullptr;
-    size_t stylePos = kNone;
+StylePreset const* currentPreset(Plan const& base) {
+    for (auto const& preset : stylePresets()) {
+        if (preset.name == base.styleName) return &preset;
+    }
+    return nullptr;
+}
+
+StylePreset const* nextPreset(Plan const& base, unsigned counter) {
+    auto const& presets = stylePresets();
+    StylePreset const* current = currentPreset(base);
+    size_t start = 0;
+    for (size_t i = 0; i < presets.size(); ++i) {
+        if (&presets[i] == current) start = i;
+    }
+    size_t step = 1 + counter % (presets.size() - 1);
+    return &presets[(start + step) % presets.size()];
+}
+
+struct StyleHit {
+    StylePreset const* preset = nullptr;
+    size_t pos = kNone;
+    size_t len = 0;
+    bool negated = false;
+};
+
+// Finds every style name in the text: exact aliases first, then names with a small typo.
+std::vector<StyleHit> findStyles(std::string const& text) {
+    std::vector<StyleHit> hits;
     for (auto const& preset : stylePresets()) {
         for (auto const& alias : preset.aliases) {
             size_t from = 0;
             while (true) {
                 Match m = findTerm(text, alias, from);
                 if (!m.found()) break;
-                bool better = style == nullptr || (preferLast ? m.pos > stylePos : m.pos < stylePos);
-                if (better) {
-                    style = &preset;
-                    stylePos = m.pos;
-                }
+                hits.push_back(StyleHit{&preset, m.pos, m.len, false});
                 from = m.pos + 1;
             }
         }
     }
-    // Blank out style names so words inside them ("sonic WAVE", "nine CIRCLES") are not read as commands.
-    std::string work = text;
+    // typos: compare single words and pairs of words with the name written without spaces
+    struct Word {
+        size_t pos;
+        size_t len;
+    };
+    std::vector<Word> words;
+    for (size_t i = 0; i < text.size();) {
+        if (!isWordByte(text[i])) {
+            ++i;
+            continue;
+        }
+        size_t start = i;
+        while (i < text.size() && isWordByte(text[i])) ++i;
+        words.push_back(Word{start, i - start});
+    }
     for (auto const& preset : stylePresets()) {
-        for (auto const& alias : preset.aliases) {
-            while (true) {
-                Match m = findTerm(work, alias);
-                if (!m.found()) break;
-                work.replace(m.pos, m.len, std::string(m.len, ' '));
+        std::string compact;
+        for (char ch : preset.name) {
+            if (ch >= 'A' && ch <= 'Z') compact.push_back(static_cast<char>(ch - 'A' + 'a'));
+            else if (isWordByte(ch)) compact.push_back(ch);
+        }
+        if (compact.size() < 6) continue;
+        int allowed = compact.size() >= 10 ? 2 : 1;
+        for (size_t w = 0; w < words.size(); ++w) {
+            for (size_t span = 1; span <= 2 && w + span <= words.size(); ++span) {
+                size_t pos = words[w].pos;
+                size_t end = words[w + span - 1].pos + words[w + span - 1].len;
+                std::string joined;
+                for (size_t k = w; k < w + span; ++k) joined += text.substr(words[k].pos, words[k].len);
+                if (joined.size() + 2 < compact.size() || joined.size() > compact.size() + 2) continue;
+                if (editDistance(joined, compact) <= allowed) {
+                    bool known = false;
+                    for (auto const& h : hits) {
+                        if (h.pos <= pos && pos < h.pos + h.len) known = true;
+                    }
+                    if (!known) hits.push_back(StyleHit{&preset, pos, end - pos, false});
+                }
             }
         }
+    }
+    // "not grief", "no tidal wave", "without slaughterhouse"
+    for (auto& hit : hits) {
+        size_t p = hit.pos;
+        while (p > 0 && text[p - 1] == ' ') --p;
+        for (std::string_view neg : {"not", "no", "without", "instead of", "rather than", "except", "but not"}) {
+            if (p >= neg.size() && text.compare(p - neg.size(), neg.size(), neg) == 0 &&
+                (p == neg.size() || !isWordByte(text[p - neg.size() - 1]))) {
+                hit.negated = true;
+            }
+        }
+    }
+    std::sort(hits.begin(), hits.end(), [](StyleHit const& a, StyleHit const& b) { return a.pos < b.pos; });
+    return hits;
+}
+
+std::string describeStyle(StylePreset const& preset) {
+    return preset.name + ": " + preset.blurb + ". Say \"make it like " + preset.name +
+        "\" or tap its button to use it.";
+}
+
+std::string fallbackReply(std::string const& text, bool fresh) {
+    std::string quote = text.size() > 40 ? text.substr(0, 40) + "..." : text;
+    std::string reply = "I'm not sure what \"" + quote + "\" means for your level, but I can help! Try:\n"
+        "- make it like amethyst\n"
+        "- more crystals, stronger colors\n"
+        "- pink circles, black background\n"
+        "- add a hard wave part";
+    if (fresh) reply += "\nOr tap one of the style buttons below.";
+    return reply;
+}
+
+} // namespace
+
+Plan parseOffline(std::string const& rawText, Plan const& base, bool fresh) {
+    static unsigned s_counter = 0;
+    ++s_counter;
+
+    std::string ascii = asciiOnly(trimText(rawText));
+    std::string text = normalize(ascii);
+    Plan plan = base;
+    plan.reply.clear();
+    plan.action = Action::Chat;
+    plan.gen = GenMode::None;
+
+    if (text.empty()) {
+        bool hadOther = !trimText(rawText).empty();
+        plan.reply = hadOther
+            ? "Sorry, I can only read English letters here. Try: make it like amethyst"
+            : "Tell me what to do! For example: make it like amethyst";
+        return plan;
+    }
+    bool question = text.find('?') != kNone;
+    std::string clean = text;
+    for (auto& ch : clean) {
+        if (ch == '?' || ch == '#') ch = ' ';
+    }
+
+    // ---- simple commands first
+    if (hasAny(clean, kUndoWords)) {
+        plan.action = Action::Undo;
+        plan.reply = "Okay, undoing the last change.";
+        return plan;
+    }
+
+    // ---- style names
+    auto styleHits = findStyles(clean);
+    StylePreset const* style = nullptr;
+    bool preferFirst = hasAny(clean, {"instead of", "rather than"});
+    for (auto const& hit : styleHits) {
+        if (hit.negated) continue;
+        if (!style || !preferFirst) style = hit.preset;  // last one wins: "from grief to amethyst"
+    }
+    // blank style names so words inside them ("tidal WAVE", "nine CIRCLES") are not read as commands
+    std::string work = clean;
+    for (auto const& hit : styleHits) blankOut(work, hit.pos, hit.len);
+
+    // gameplay parts ("add a hard wave part"): their difficulty words are not about the look
+    GenMode gen = detectGen(work);
+    bool genIntent = hasAny(work, kGenWords) || hasAny(work, kGenVerbs);
+    bool genRequest = gen != GenMode::None && genIntent;
+    bool request = hasAny(work, kRequestWords);
+
+    // a question about a style: describe it
+    bool asksAbout = hasAny(work, kQuestionStarts) && !hasAny(work, {"make", "apply", "use", "change", "switch",
+                                                                     "turn", "do it"});
+    if (style && asksAbout) {
+        plan.reply = describeStyle(*style);
+        return plan;
+    }
+    if (hasAny(work, kHelpWords) && !style) {
+        plan.reply = helpText();
+        return plan;
+    }
+    if (!style && hasAny(work, kListWords) && !hasAny(work, {"make", "add", "more", "less"})) {
+        plan.reply = "I have 6 styles: " + styleList() + ". Tap a button below or say \"make it like grief\".";
+        return plan;
+    }
+    if (!style && hasAny(work, kRecommendWords)) {
+        plan.reply = "For something pretty try Amethyst. For hard demon vibes try Nine Circles or Sakupen Circles. "
+            "Scary: Slaughterhouse. Bright and fun: Tidal Wave. Dark and cinematic: Grief. "
+            "Say the name and I'll build it!";
+        return plan;
     }
 
     std::vector<std::string> notes;
     bool designChanged = false;
+    bool rebuilt = false;
     if (style) {
         plan = applyPreset(*style, base);
         designChanged = true;
+        rebuilt = true;
+    }
+
+    // ---- moods ("make it scary") pick a style when no level was named
+    bool colorAsked = false;
+    {
+        auto colorHits = collectHits(work, colorWords());
+        size_t hp = 0, hl = 0;
+        Rgb hc;
+        colorAsked = !colorHits.empty() || parseHexWord(text, hp, hl, hc);
+    }
+    if (!style && !genRequest) {
+        bool anyFeature = !collectHits(work, featureWords()).empty();
+        for (auto const& theme : themes()) {
+            if (!hasAny(work, theme.terms)) continue;
+            bool allowed = theme.strong ? (!anyFeature || fresh) : (fresh && !colorAsked && !anyFeature);
+            if (!allowed) continue;
+            style = findPreset(theme.preset);
+            if (style) {
+                plan = applyPreset(*style, base);
+                designChanged = true;
+                rebuilt = true;
+            }
+            break;
+        }
+    }
+    if (!style && hasAny(work, kRandomStyleWords)) {
+        style = nextPreset(base, s_counter);
+        plan = applyPreset(*style, base);
+        designChanged = true;
+        rebuilt = true;
     }
 
     // ---- colors, attached to the nearest target word
@@ -540,23 +797,34 @@ Plan parseOffline(std::string const& rawText, Plan const& base, bool fresh) {
     auto const& targets = targetWords();
     auto colorHits = collectHits(work, colors);
     auto targetHits = collectHits(work, targets);
+    struct ColorUse {
+        size_t pos;
+        size_t len;
+        Rgb color;
+        std::string name;
+    };
+    std::vector<ColorUse> uses;
     for (auto const& hit : colorHits) {
-        auto const& word = colors[static_cast<size_t>(hit.index)];
-        bool modifier = isModifierTerm(std::string_view(work).substr(hit.pos, hit.len));
+        uses.push_back(ColorUse{hit.pos, hit.len, colors[static_cast<size_t>(hit.index)].color,
+                                colors[static_cast<size_t>(hit.index)].name});
+    }
+    {
+        size_t hp = 0, hl = 0;
+        Rgb hc;
+        if (parseHexWord(text, hp, hl, hc)) uses.push_back(ColorUse{hp, hl, hc, toHex(hc)});  // '#' is kept in text
+    }
+    // the words that are left once colors are taken out ("dark red" is a color, not "darker")
+    std::string feel = work;
+    for (auto const& use : uses) blankOut(feel, use.pos, use.len);
+    for (auto const& use : uses) {
         int best = -1;
-        size_t bestDist = 25;
+        size_t bestDist = 30;
         for (size_t t = 0; t < targetHits.size(); ++t) {
             auto const& target = targetHits[t];
             size_t dist = 0;
-            if (target.pos + target.len <= hit.pos) {
-                dist = hit.pos - (target.pos + target.len) + (modifier ? 4 : 0);
-            }
-            else if (target.pos >= hit.pos + hit.len) {
-                dist = target.pos - (hit.pos + hit.len) + (modifier ? 0 : 4);
-            }
-            else {
-                continue;
-            }
+            if (target.pos >= use.pos + use.len) dist = target.pos - (use.pos + use.len);       // "red spikes"
+            else if (target.pos + target.len <= use.pos) dist = use.pos - (target.pos + target.len) + 6;  // "spikes red"
+            else continue;
             if (dist < bestDist) {
                 bestDist = dist;
                 best = static_cast<int>(t);
@@ -564,17 +832,18 @@ Plan parseOffline(std::string const& rawText, Plan const& base, bool fresh) {
         }
         if (best >= 0) {
             auto const& target = targets[static_cast<size_t>(targetHits[static_cast<size_t>(best)].index)];
-            applyTarget(plan, target.target, word.color);
-            notes.push_back(std::string(target.name) + " " + word.name);
+            applyTarget(plan, target.target, use.color);
+            notes.push_back(use.name + " " + target.name);
         }
         else {
-            applyAccent(plan, word.color);
-            notes.push_back(std::string("포인트 색 ") + word.name);
+            applyAccent(plan, use.color);
+            notes.push_back(use.name + " theme");
+            if (!style) plan.styleName = "Custom";
         }
         designChanged = true;
     }
 
-    // ---- feature intensities
+    // ---- features: circles, particles, pulses, glow, the style decorations
     auto const& features = featureWords();
     auto featureHits = collectHits(work, features);
     bool ringsMentioned = false;
@@ -587,13 +856,13 @@ Plan parseOffline(std::string const& rawText, Plan const& base, bool fresh) {
     bool slow = hasAny(work, kSlowWords);
     if ((fast || slow) && ringsMentioned) {
         plan.ringSpin = adjust(plan.ringSpin, slow ? Dir::Down : Dir::Up);
-        if (plan.rings == 0) plan.rings = 5;
-        notes.push_back("회전 " + std::to_string(plan.ringSpin));
+        if (plan.rings == 0) plan.rings = 6;
+        notes.push_back("spin " + std::to_string(plan.ringSpin));
         designChanged = true;
         spinHandled = true;
     }
     std::string dirText = stripSpeedWords(work);
-    bool handled[6] = {false, false, false, false, false, false};
+    bool handled[kFeatureCount] = {};
     for (size_t i = 0; i < featureHits.size(); ++i) {
         auto const& hit = featureHits[i];
         auto const& word = features[static_cast<size_t>(hit.index)];
@@ -604,23 +873,45 @@ Plan parseOffline(std::string const& rawText, Plan const& base, bool fresh) {
 
         size_t afterEnd = i + 1 < featureHits.size() ? featureHits[i + 1].pos : dirText.size();
         size_t beforeStart = i > 0 ? featureHits[i - 1].pos + featureHits[i - 1].len : 0;
-        bool asciiTerm = static_cast<unsigned char>(work[hit.pos]) < 0x80;
-        Dir dir = Dir::Set;
-        if (asciiTerm) {
-            // English: "more rings", "remove the pulses"
-            dir = directionIn(dirText, beforeStart, hit.pos);
-            if (dir == Dir::Set) dir = directionIn(dirText, hit.pos + hit.len, afterEnd);
-        }
-        else {
-            // Korean: "원 더 많이", "펄스 빼줘"
-            dir = directionIn(dirText, hit.pos + hit.len, afterEnd);
-            if (dir == Dir::Set) dir = directionIn(dirText, beforeStart, hit.pos);
-        }
+        Dir dir = directionIn(dirText, beforeStart, hit.pos);  // "more circles", "no pulses"
+        if (dir == Dir::Set) dir = directionIn(dirText, hit.pos + hit.len, afterEnd);  // "pulses off"
         if (dir == Dir::Keep) continue;
+        // "8 circles" or "circles 8"
+        int number = readNumberBefore(dirText, hit.pos);
+        if (number < 0) number = readNumberAfter(dirText, hit.pos + hit.len);
 
         if (word.feature == Feature::Glow) {
             plan.glow = (dir == Dir::Off || dir == Dir::Down) ? GlowMode::Off : GlowMode::On;
-            notes.push_back(plan.glow == GlowMode::On ? "글로우 켬" : "글로우 끔");
+            notes.push_back(plan.glow == GlowMode::On ? "glow on" : "glow off");
+            designChanged = true;
+            continue;
+        }
+        if (word.feature == Feature::Rainbow) {
+            plan.rainbow = !(dir == Dir::Off || dir == Dir::Down);
+            notes.push_back(plan.rainbow ? "rainbow on" : "rainbow off");
+            designChanged = true;
+            continue;
+        }
+        Motif motif = Motif::None;
+        switch (word.feature) {
+            case Feature::Crystals: motif = Motif::Crystals; break;
+            case Feature::Thorns: motif = Motif::Thorns; break;
+            case Feature::Waves: motif = Motif::Waves; break;
+            case Feature::Neon: motif = Motif::Neon; break;
+            default: break;
+        }
+        if (motif != Motif::None) {
+            if (dir == Dir::Off) {
+                if (plan.motif == motif) plan.motifAmount = 0;
+            }
+            else {
+                int current = plan.motif == motif ? plan.motifAmount : 0;
+                plan.motif = motif;
+                plan.motifAmount = number >= 0 && number <= 10 ? number : adjust(current, dir);
+                if (plan.motifAmount == 0) plan.motifAmount = 6;
+            }
+            notes.push_back(std::string(word.name) + " " +
+                (plan.motif == motif && plan.motifAmount > 0 ? std::to_string(plan.motifAmount) : std::string("off")));
             designChanged = true;
             continue;
         }
@@ -634,27 +925,50 @@ Plan parseOffline(std::string const& rawText, Plan const& base, bool fresh) {
             default: break;
         }
         if (!value) continue;
-        *value = adjust(*value, dir);
-        notes.push_back(std::string(word.name) + " " + (*value == 0 ? std::string("끔") : std::to_string(*value)));
+        *value = number >= 0 && number <= 10 && dir != Dir::Off ? number : adjust(*value, dir);
+        notes.push_back(std::string(word.name) + " " + (*value == 0 ? std::string("off") : std::to_string(*value)));
         designChanged = true;
     }
-    if (plan.ringSpin > 0 && plan.rings == 0 && handled[static_cast<size_t>(Feature::Spin)]) plan.rings = 5;
+    if (plan.ringSpin > 0 && plan.rings == 0 && handled[static_cast<size_t>(Feature::Spin)]) plan.rings = 6;
 
-    // ---- brightness
-    if (hasAny(work, kDarkWords)) {
+    // ---- overall feel
+    bool complain = !genRequest && hasAny(feel, kComplainWords);
+    bool improve = !genRequest && hasAny(feel, kImproveWords);
+    bool intense = !genRequest && hasAny(feel, kIntenseWords);
+    bool calm = !genRequest && hasAny(feel, kCalmWords);
+    if ((improve || complain || intense) && !style && fresh && !designChanged) {
+        // nothing designed yet: start from the prettiest style
+        style = findPreset(intense ? "nine-circles" : "amethyst");
+        if (style) {
+            plan = applyPreset(*style, base);
+            designChanged = true;
+            rebuilt = true;
+        }
+    }
+    if (intense || improve || complain) {
+        intensify(plan);
+        notes.push_back(intense ? "stronger colors and more of everything" : "bolder colors, more detail, new layout");
+        designChanged = true;
+    }
+    else if (calm) {
+        calmDown(plan);
+        notes.push_back("calmer and cleaner");
+        designChanged = true;
+    }
+    if (hasAny(feel, kDarkWords) && !intense) {
         plan.colors.bg = scaleColor(plan.colors.bg, .5f);
         plan.colors.ground = scaleColor(plan.colors.ground, .5f);
         plan.colors.blockDetail = scaleColor(plan.colors.blockDetail, .6f);
         plan.levelColors |= kColorBG | kColorGround;
-        notes.push_back("더 어둡게");
+        notes.push_back("darker");
         designChanged = true;
     }
-    else if (hasAny(work, kBrightWords)) {
+    else if (hasAny(feel, kBrightWords) && !intense) {
         Rgb const white{255, 255, 255};
         plan.colors.bg = mixColor(plan.colors.bg, white, .2f);
         plan.colors.ground = mixColor(plan.colors.ground, white, .2f);
         plan.levelColors |= kColorBG | kColorGround;
-        notes.push_back("더 밝게");
+        notes.push_back("brighter");
         designChanged = true;
     }
 
@@ -666,54 +980,70 @@ Plan parseOffline(std::string const& rawText, Plan const& base, bool fresh) {
         designChanged = true;
     }
 
-    // ---- gameplay generation
-    GenMode gen = detectGen(work);
-    bool genIntent = hasAny(work, kGenIntentWords);
+    // ---- "again" / "another layout": same plan, new random layout
+    bool reroll = hasAny(work, kRerollWords);
+    if (reroll && !designChanged && gen == GenMode::None) {
+        if (!fresh) {
+            plan.action = Action::Design;
+            plan.hasStyle = true;
+            plan.reply = "Here's a new layout of " + plan.styleName + "!";
+            return plan;
+        }
+        style = nextPreset(base, s_counter);
+        plan = applyPreset(*style, base);
+        designChanged = true;
+        rebuilt = true;
+    }
 
-    // ---- vague "make it pretty": reuse the current style, or pick one
-    if (!designChanged && gen == GenMode::None && hasAny(work, kVagueWords)) {
-        auto const& presets = stylePresets();
-        int current = -1;
-        for (size_t i = 0; i < presets.size(); ++i) {
-            if (presets[i].name == base.styleName) current = static_cast<int>(i);
-        }
+    // ---- vague "design my level": keep the current style, or pick one
+    if (!designChanged && gen == GenMode::None && hasAny(work, kVagueWords) && (!question || request)) {
         StylePreset const* pick = nullptr;
-        if (hasAny(work, kOtherWords) || current < 0) {
-            if (current >= 0 && presets.size() > 1) {
-                size_t offset = 1 + text.size() % (presets.size() - 1);
-                pick = &presets[(static_cast<size_t>(current) + offset) % presets.size()];
-            }
-            else {
-                pick = findPreset("nine-circles");
-            }
-        }
-        else {
-            pick = &presets[static_cast<size_t>(current)];
-        }
+        StylePreset const* current = currentPreset(base);
+        if (hasAny(work, kOtherWords) || !current) pick = current ? nextPreset(base, s_counter) : findPreset("amethyst");
+        else pick = current;
         if (pick) {
             plan = applyPreset(*pick, base);
             style = pick;
             designChanged = true;
+            rebuilt = true;
         }
     }
 
+    // ---- nothing to build: still answer
     if (!designChanged && gen == GenMode::None) {
         if (hasAny(work, kClearWords)) {
             plan.action = Action::Clear;
-            plan.reply = "AI가 만든 장식을 지울게요.";
+            plan.reply = "Okay, removing everything I added. Your blocks and colors stay.";
             return plan;
         }
-        if (hasAny(work, kThanksWords)) {
-            plan.reply = "천만에요! 또 바꾸고 싶은 게 있으면 말해주세요.";
-            return plan;
+        if (hasAny(work, kHelpWords)) plan.reply = helpText();
+        else if (hasAny(work, kWhoWords)) {
+            plan.reply = "I'm the AI Map Designer, a level decorator living in your editor. Name a style or "
+                "describe a look and I'll build it in a second.";
         }
-        if (hasAny(work, kHelloWords)) {
-            plan.reply = "안녕하세요! 어떤 스타일로 꾸며볼까요? 예: nine circles 스타일처럼 만들어줘";
-            return plan;
+        else if (hasAny(work, kHowAreYouWords)) plan.reply = "Doing great and ready to design! What should we make?";
+        else if (hasAny(work, kThanksWords)) plan.reply = "You're welcome! Want to tweak anything else?";
+        else if (hasAny(work, kPraiseWords)) {
+            plan.reply = "Thank you! Say \"stronger\" for even bolder colors, or \"again\" for a new layout.";
         }
-        plan.reply =
-            "음... 잘 이해하지 못했어요. 이렇게 말해보세요: \"nine circles 스타일처럼 만들어줘\", "
-            "\"배경 파랗게\", \"원 더 많이\", \"웨이브 구간 만들어줘\". (Help 버튼에 예시가 더 있어요)";
+        else if (hasAny(work, kHelloWords)) {
+            plan.reply = "Hi! Which style should I build? " + styleList() + ".";
+        }
+        else if (hasAny(work, kFunnyWords)) plan.reply = "Haha! Let's make something cool. Try: make it like grief";
+        else if (hasAny(work, kSadWords)) {
+            plan.reply = "Sorry it's a rough moment. Let me help: tap a style button and I'll do the work.";
+        }
+        else if (hasAny(work, kNoWords)) plan.reply = "No problem. Tell me whenever you want a change.";
+        else if (hasAny(work, kYesWords)) {
+            plan.reply = fresh ? "Great! Which style? " + styleList() + "."
+                               : "Great! Say what to change, like \"more glow\" or \"pink spikes\".";
+        }
+        else if (question) {
+            plan.reply = "Good question! I can restyle your level (" + styleList() +
+                "), change any color, add circles, particles, pulses, crystals, neon or waves, and build wave, "
+                "ship or cube parts. Ask me to do any of these.";
+        }
+        else plan.reply = fallbackReply(ascii, fresh);
         return plan;
     }
 
@@ -725,21 +1055,22 @@ Plan parseOffline(std::string const& rawText, Plan const& base, bool fresh) {
         plan.difficulty = detectDifficulty(work, Difficulty::Normal);
         plan.hasStyle = designChanged || !fresh;
         notes.insert(notes.begin(),
-            std::string(genModeKorean(gen)) + " 구간 " + std::to_string(plan.genLength) + "칸 (" +
-            difficultyKorean(plan.difficulty) + ")");
+            std::string(genModeName(gen)) + " part, " + std::to_string(plan.genLength) + " blocks, " +
+            difficultyName(plan.difficulty));
     }
     else {
         plan.action = Action::Design;
         plan.hasStyle = true;
-        if (!style && plan.styleName.empty()) plan.styleName = "Custom";
+        if (plan.styleName.empty()) plan.styleName = "Custom";
     }
 
     std::string prefix;
-    if (style) prefix = style->name + " 스타일로 꾸밀게요! (" + style->blurb + ")";
-    else if (plan.action == Action::Generate) prefix = "새 구간을 만들게요!";
-    else prefix = "알겠어요!";
+    if (rebuilt && style) prefix = style->name + " style: " + style->blurb + ".";
+    else if (plan.action == Action::Generate) prefix = "Building a new part!";
+    else if (complain) prefix = "Sorry about that! Making it bolder and richer.";
+    else prefix = "Got it!";
     std::string details = joinNotes(notes);
-    plan.reply = details.empty() ? prefix : prefix + " [" + details + "]";
+    plan.reply = details.empty() ? prefix : prefix + "\nChanges: " + details;
     return plan;
 }
 

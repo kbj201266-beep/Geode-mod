@@ -68,16 +68,19 @@ constexpr char const* kSchema = R"json({
 })json";
 
 constexpr char const* kInstructions = R"prompt(You are the design assistant inside "AI Map Designer", a mod for the Geometry Dash level editor.
-The user chats with you, usually in Korean, to restyle and decorate the level they are editing, or to add new gameplay.
+The user chats with you in English to restyle and decorate the level they are editing, or to add new gameplay.
+They may send anything: requests, questions, small talk, jokes or complaints. Always answer helpfully.
 You answer with one JSON object that follows the given schema. The mod applies it to the level right away.
 
 Fields:
-- reply: a short, friendly answer in the user's language (one or two sentences, plain text, no markdown). Say what you changed, or answer the question.
+- reply: a short, friendly answer in English (one to three sentences, plain ASCII text only: no emoji, no markdown,
+  no curly quotes, because the game font can only draw English letters). Say what you changed, or answer the question.
 - action:
   "design" = restyle or decorate the level (only the selected part, if the level info says objects are selected).
   "generate" = build a new playable part after the end of the level, then restyle the whole level with the other fields.
   "undo" = revert the last change. "clear" = delete every decoration the mod made.
-  "chat" = change nothing: for questions, small talk, or requests that are too unclear. Then ask a short question in reply.
+  "chat" = change nothing: for questions and small talk. Answer them, then suggest one thing you could build.
+  If a request is unclear, prefer doing your best guess with "design" over asking.
 - style_name: a short English name for the look (for example "Nine Circles" or "Ocean Night").
 - colors: hex colors "#RRGGBB".
   bg = background, ground = ground, line = ground line, object = default object color,
@@ -86,14 +89,17 @@ Fields:
   pulse = the color the background flashes towards on the beat.
 - set_level_colors: true to also apply bg, ground, line and object.
 - recolor_blocks: true to move the level's existing blocks, spikes and decorations onto block_main, block_detail, spike and deco_b. Use true for a full restyle.
-- rings: 0-10, spinning circles made of small blocks behind the gameplay. ring_spin: 0-10, how fast they spin.
-- particles: 0-10, small floating particles in the background.
+- rings: 0-10, spinning circles (solid outer ring, saw teeth, inner ring) behind the gameplay. ring_spin: 0-10, how fast they spin.
+- particles: 0-10, small floating particles in the background (7 or more adds glowing sparkles).
 - beat_pulse: 0-10, flashes synced to the song's beat.
 - color_shift: 0-10, how often the colors change during the level.
 - rainbow: true makes the colors cycle through the rainbow.
-- motif: the style's own decoration besides the circles. "thorns" = grinder teeth on the ground and ceiling and
-  dripping blood, "waves" = flowing water lines, "crystals" = crystal clusters on the ground and ceiling,
-  "neon" = thin neon light beams, "none" = nothing. motif_amount: 0-10, how much of it.
+- motif: the style's own decoration besides the circles. "thorns" = grinder teeth on the ground and ceiling,
+  meat hooks and dripping blood, "waves" = flowing water lines with the water filled in, "crystals" = faceted
+  crystal clusters on the ground and ceiling plus floating crystals, "neon" = glowing neon beams in front of dark
+  pillars, "none" = nothing. motif_amount: 0-10, how much of it.
+- "Make it bolder / more intense / richer / prettier" means more saturated colors and higher amounts (rings,
+  particles, beat_pulse, motif_amount), glow on. "Calmer / cleaner" means the opposite.
 - glow: "on", "off" or "keep" (object glow).
 - bpm: the song's BPM if the user gives it, otherwise keep the current value (0 means the mod's setting).
 - generate: mode "none" unless action is "generate"; mode "cube", "ship" or "wave"; length_blocks 20-300 (80 if not given); difficulty "easy", "normal", "hard" or "extreme".
@@ -235,19 +241,19 @@ AIResult parseClaudeResponse(geode::utils::web::WebResponse& res, Plan const& ba
     }
 
     if (code <= 0) {
-        out.error = "인터넷 연결을 확인해주세요. (" + std::string(res.errorMessage()) + ")";
+        out.error = "Could not reach Claude. Check your internet connection. (" + std::string(res.errorMessage()) + ")";
         return out;
     }
     if (!res.ok()) {
-        if (code == 401) out.error = "API 키가 올바르지 않아요. 모드 설정에서 키를 확인해주세요.";
-        else if (code == 403) out.error = "이 API 키로는 이 모델을 쓸 수 없어요.";
-        else if (code == 429) out.error = "요청이 너무 많아요. 잠시 후 다시 해주세요.";
-        else if (code >= 500) out.error = "Claude 서버가 바빠요. 잠시 후 다시 해주세요.";
+        if (code == 401) out.error = "The API key is not valid. Check it in the mod settings.";
+        else if (code == 403) out.error = "This API key can't use this model.";
+        else if (code == 429) out.error = "Too many requests. Try again in a moment.";
+        else if (code >= 500) out.error = "Claude's servers are busy. Try again in a moment.";
         else if (lowerAscii(apiMessage).find("credit") != std::string::npos) {
-            out.error = "API 크레딧이 부족해요. Claude Console의 Billing에서 충전해주세요.";
+            out.error = "Your API credit balance is too low. Add credits under Billing in the Claude Console.";
         }
         else {
-            out.error = "API 오류 " + std::to_string(code) + (apiMessage.empty() ? std::string() : ": " + apiMessage);
+            out.error = "API error " + std::to_string(code) + (apiMessage.empty() ? std::string() : ": " + apiMessage);
         }
         return out;
     }
@@ -257,7 +263,7 @@ AIResult parseClaudeResponse(geode::utils::web::WebResponse& res, Plan const& ba
         stopReason = json["stop_reason"].asString().unwrapOr(std::string());
     }
     if (stopReason == "refusal") {
-        out.error = "Claude가 이 요청은 처리할 수 없다고 했어요.";
+        out.error = "Claude declined this request.";
         return out;
     }
 
@@ -273,12 +279,12 @@ AIResult parseClaudeResponse(geode::utils::web::WebResponse& res, Plan const& ba
         }
     }
     if (text.empty()) {
-        out.error = "Claude의 답을 읽지 못했어요.";
+        out.error = "Could not read Claude's answer.";
         return out;
     }
     auto parsed = matjson::parse(text).unwrapOr(matjson::Value());
     if (!parsed.isObject()) {
-        out.error = stopReason == "max_tokens" ? "Claude의 답이 너무 길어서 잘렸어요." : "Claude의 답을 이해하지 못했어요.";
+        out.error = stopReason == "max_tokens" ? "Claude's answer was cut off." : "Could not understand Claude's answer.";
         return out;
     }
     out.plan = planFromJson(parsed, base);

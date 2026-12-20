@@ -16,20 +16,11 @@ namespace {
 // the chosen speed, whatever the level did before (flying, high up, fast).
 constexpr float kRunUp = 390.f;
 
-char const* modeKorean(GenMode mode) {
+char const* modeTitle(GenMode mode) {
     switch (mode) {
-        case GenMode::Ship: return "쉽";
-        case GenMode::Wave: return "웨이브";
-        default: return "큐브";
-    }
-}
-
-char const* difficultyKorean(Difficulty difficulty) {
-    switch (difficulty) {
-        case Difficulty::Easy: return "쉬움";
-        case Difficulty::Hard: return "어려움";
-        case Difficulty::Extreme: return "극악";
-        default: return "보통";
+        case GenMode::Ship: return "Ship";
+        case GenMode::Wave: return "Wave";
+        default: return "Cube";
     }
 }
 
@@ -182,8 +173,8 @@ std::string DesignSession::generate(Plan const& plan, UndoEntry& undo) {
     auto created = createFromString(joinParts(parts, ";"), false);
     for (auto obj : created) undo.created.push_back(geode::Ref<GameObject>(obj));
 
-    return std::string(modeKorean(plan.gen)) + " 구간 " + std::to_string(length) + "칸을 만들었어요 (" +
-        difficultyKorean(difficulty) + ", x=" + std::to_string(static_cast<int>(startX)) + "부터)";
+    return std::string(modeTitle(plan.gen)) + " part built: " + std::to_string(length) + " blocks, " +
+        difficultyName(difficulty) + ", starting at x=" + std::to_string(static_cast<int>(startX)) + ".";
 }
 
 } // namespace aimd
