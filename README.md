@@ -1,10 +1,10 @@
 # AI Map Designer (지오메트리 대쉬 맵 디자인 모드)
 
 레벨 에디터에서 **버튼 한 번** 또는 **말 한마디**로 맵을 꾸며주는 Geode 모드예요.
-"nine circles 스타일처럼 만들어줘"라고 말하면 빨강·검정 색, 회전하는 원, 비트 펄스를 한 번에 넣어줘요.
+"nine circles 스타일처럼 만들어줘"라고 말하면 그 맵처럼 색, 회전하는 원, 비트 펄스를 한 번에 넣어줘요.
 
-- 대상: Geometry Dash 2.2091 (Windows) + Geode 6.1.0
-- 필요한 모드: Node IDs (geode.node-ids, 이미 설치되어 있음)
+- 대상: Geometry Dash 2.2091 + Geode 6.1.0 이상, **PC(Windows)와 안드로이드**
+- 필요한 모드: Node IDs (geode.node-ids)
 
 ---
 
@@ -13,33 +13,38 @@
 **레벨 에디터 오른쪽 위**, 일시정지·설정 버튼 **왼쪽**에 있는 **빨간 동그라미 "AI" 버튼**이에요.
 누르면 채팅 창이 열려요.
 
-```
-┌──────────────────────────────────────── 에디터 화면 ─┐
-│                                   (AI) (설정) (일시정지) │  ← 빨간 AI 버튼
-│                                                      │
-```
+## 2. 스타일 6개
 
-## 2. 채팅 창 사용법
+| 스타일 | 이렇게 꾸며요 |
+|---|---|
+| **Nine Circles** | 빨강·검정·흰색. 크게 도는 빨간·흰 원, 비트마다 빨갛게 번쩍이는 배경 |
+| **Sakupen Circles** | 나인 서클 계열의 더 빡센 버전. 원이 더 많고 더 빨리 돎, 남색 배경·파란 원·빨간 가시 |
+| **Slaughterhouse** | 핏빛 빨강·검정. 바닥·천장의 톱니 이빨, 흘러내리는 피, 작은 톱날, 묵직한 펄스 |
+| **Tidal Wave** | 쨍한 하늘색·주황·보라. 출렁이는 파도 줄, 평평한 블록, 물방울 |
+| **Grief** | 거의 검정·짙은 회색. 빨강·흰색 네온 빛줄기, 불티, 지옥 같은 분위기 |
+| **Amethyst** | 자수정 보라·라일락. 바닥·천장에서 자라는 크리스탈, 반짝이 |
+
+- 원본 레벨의 오브젝트를 복사하지 않고, 각 맵의 색·분위기·대표 장식을 최대한 비슷하게 만든 거예요.
+- 색이 조금 다르면 채팅으로 바로 고칠 수 있어요. 예) `배경 더 어둡게`, `원 파랗게`
+
+## 3. 채팅 창 사용법
 
 | 위치 | 버튼 | 하는 일 |
 |---|---|---|
 | 가운데 | 채팅 기록 | 내가 한 말과 AI 답이 보여요 |
-| 입력 줄 왼쪽 | **한글로 말하기** | 한글 입력창이 떠요. 여기에 한국어로 적고 Enter |
+| 입력 줄 왼쪽 | **한글로 말하기** (PC만) | 한글 입력창이 떠요. 한국어로 적고 Enter |
 | 입력 줄 가운데 | 입력칸 | 영어로 바로 입력 (게임 입력칸은 한글이 안 돼요) |
 | 입력 줄 오른쪽 | **Send** | 입력칸 내용 보내기 |
-| 가운데 2줄 | 스타일 버튼 10개 | 누르는 즉시 그 스타일로 꾸며요 (AI 없이도 됨, 제일 빠름) |
+| 가운데 2줄 | 스타일 버튼 6개 | 누르는 즉시 그 스타일로 꾸며요 (AI 없이도 됨, 제일 빠름) |
 | 맨 아래 | Wave / Ship / Cube | 레벨 끝에 새 구간(웨이브·쉽·큐브)을 만들어요 |
 | 맨 아래 | Undo | AI가 한 마지막 작업 되돌리기 |
 | 맨 아래 | Clear AI | AI가 넣은 장식만 전부 지우기 |
 | 맨 아래 | Help | 말할 수 있는 예시 보기 |
 
-스타일 버튼: Nine Circles, Bloodbath, Sonic Wave, Cataclysm, Tartarus, Neon, Hell, Space, Ice, Rainbow
-(말로는 Acu, Minimal, Retro, Golden 도 돼요)
-
 ### 이렇게 말해보세요
 
 - `nine circles 스타일처럼 만들어줘`
-- `sonic wave 말고 bloodbath 느낌으로`
+- `tidal wave 말고 grief 느낌으로`
 - `배경은 검정, 가시는 빨갛게`
 - `빨간 원 넣어줘` / `원 더 많이, 더 빨리 돌게 해줘`
 - `펄스 빼줘` / `파티클 줄여줘` / `글로우 꺼줘` / `더 어둡게`
@@ -52,25 +57,29 @@
 ### AI 모드와 오프라인 모드
 
 - **오프라인 모드** (기본, 무료): API 키가 없으면 모드 안에 들어 있는 한국어/영어 키워드 해석기로 동작해요.
-  위 예시 같은 말은 대부분 알아들어요.
-- **Claude AI 모드** (선택): API 키를 넣으면 Claude가 자유로운 문장도 알아듣고, 목록에 없는 테마
-  ("바다 속 느낌", "사이버펑크" 등)도 색을 직접 골라줘요. AI 요청이 실패하면 자동으로 오프라인 모드로 처리해요.
+- **Claude AI 모드** (선택): API 키를 넣으면 Claude가 자유로운 문장도 알아듣고, 목록에 없는 맵이나 테마도
+  그 느낌에 맞게 색과 장식을 골라줘요. AI 요청이 실패하면 자동으로 오프라인 모드로 처리해요.
 
-## 3. 빌드하기 (GitHub Actions, PC에 아무것도 안 깔아도 됨)
+## 4. 빌드하기 (GitHub Actions, PC에 아무것도 안 깔아도 됨)
 
-1. GitHub에서 새 저장소를 만들어요 (비공개도 괜찮아요).
-2. 이 폴더(`AIMapDesigner`) 안의 파일을 **전부** 올려요. `.github/workflows/build.yml` 도 꼭 같이 올라가야 해요.
+1. GitHub 저장소에 이 폴더(`AIMapDesigner`) 안의 파일을 **전부** 올려요.
+2. **`.github/workflows` 폴더에는 `multi-platform.yml` 하나만** 남기고, 다른 yml 파일(예: `build.yml`)은 지워요.
    - 웹에서 올릴 때 `.github` 폴더가 빠지면: **Add file → Create new file** 에서 파일 이름을
-     `.github/workflows/build.yml` 로 적고 내용을 붙여넣으면 돼요.
-3. 저장소의 **Actions** 탭 → **Build Geode Mod** 가 자동으로 돌아요 (안 돌면 **Run workflow** 클릭).
-4. 초록 체크가 뜨면 그 실행 화면 아래 **Artifacts** 에서 zip을 받아요. 안에 `aidesigner.ai-map-designer.geode` 가 있어요.
-5. 그 `.geode` 파일을 아래 폴더에 넣고 게임을 다시 켜요.
+     `.github/workflows/multi-platform.yml` 로 적고 내용을 붙여넣으면 돼요.
+3. **Actions** 탭 → **Build Geode Mod** 가 돌아요 (안 돌면 **Run workflow**).
+   Windows, Android32, Android64 세 개가 모두 초록 체크가 되고 **Package builds** 까지 끝나야 해요.
+4. 그 실행 화면 아래 **Artifacts** 에서 **Build Output** zip을 받아요.
+   안의 `aidesigner.ai-map-designer.geode` 파일 하나에 PC용과 안드로이드용이 같이 들어 있어요.
+5. 설치
+   - PC: 아래 폴더에 넣고 게임을 다시 켜요.
+     ```
+     D:\SteamLibrary\steamapps\common\Geometry Dash\geode\mods
+     ```
+   - 안드로이드: Geode 런처의 mods 폴더에 넣어요. 보통
+     `Android/media/com.geode.launcher/game/geode/mods` 예요.
+6. 게임에서 모드가 안 켜지면 Geode를 최신 버전으로 업데이트해 보세요.
 
-```
-D:\SteamLibrary\steamapps\common\Geometry Dash\geode\mods
-```
-
-## 4. Claude API 키 넣기 (선택)
+## 5. Claude API 키 넣기 (선택)
 
 1. Claude Console (https://platform.claude.com) 에서 API 키를 만들어요. (claude.ai 구독과는 별개 계정·요금이에요)
 2. 게임에서 **Geode 버튼 → AI Map Designer → 설정(톱니)** → **Claude API Key** 칸에 붙여넣어요.
@@ -81,39 +90,37 @@ D:\SteamLibrary\steamapps\common\Geometry Dash\geode\mods
    - **Song BPM / First Beat**: 펄스를 노래 박자에 맞출 때 써요.
 
 요금 참고 (100만 토큰당): Opus 5.5 입력 $4 / 출력 $20 (Fast Mode는 $8 / $40), Sonnet 5.5 $2 / $10, Haiku 5.5 $0.10 / $0.50.
-메시지 한 번은 보통 수천 토큰이라 Opus 기준 몇 센트 정도예요. 거절 시 다른 모델로 자동 재시도하는
-서버 측 fallback 을 켜 두었어요 (Opus/Sonnet).
+메시지 한 번은 보통 수천 토큰이라 Opus 기준 몇 센트 정도예요.
 
 > 키는 Geode 저장 폴더에 **암호화 없이** 저장돼요. 키를 다른 사람에게 보여주거나 저장 파일을 공유하지 마세요.
 
-## 5. 알아두면 좋은 점
+## 6. 알아두면 좋은 점
 
-- 이 코드는 PC에서 직접 컴파일해 보지 못했어요. **Actions 빌드가 실패하면 빨간 X 로그를 복사해서 보내주세요.** 바로 고쳐드릴게요.
-- 작업하기 전에 레벨을 **복사본으로 백업**해 두세요. Undo 버튼은 이 모드가 한 작업만 되돌려요 (게임의 Ctrl+Z 와는 별개).
+- 이 코드는 PC에서 직접 컴파일해 보지 못했어요. **Actions 빌드가 실패하면 빨간 X 로그를 복사해서 보내주세요.**
+- 작업하기 전에 레벨을 **복사본으로 백업**해 두세요. Undo 버튼은 이 모드가 한 작업만 되돌려요.
+- 안드로이드에는 "한글로 말하기" 버튼이 없어요. 스타일 버튼을 쓰거나 영어로 입력해 주세요.
 - 모드가 만든 것 표시
-  - 장식과 그 트리거: 그룹 **9990**
-  - 생성한 게임플레이: 그룹 **9991**
-  - 원 회전용 그룹: 9000~9989 중 빈 번호
-  - 스타일 색 채널: **991~996** (블록 991, 블록 안쪽 992, 가시 993, 원 994, 파티클 995, 포인트 996)
-- 시작 색(배경 등)이 에디터에서 바로 안 바뀌어 보이면 플레이테스트로 확인해 보세요. 레벨 시작 지점에 색 트리거도 함께 넣어서 플레이할 때는 항상 적용돼요.
+  - 장식과 그 트리거: 그룹 **9990** / 생성한 게임플레이: 그룹 **9991** / 원 회전용 그룹: 9000~9989 중 빈 번호
+  - 스타일 색 채널: **991~996** (블록 991, 블록 안쪽 992, 가시 993, 장식 994, 장식 995, 포인트 996)
+- 시작 색이 에디터에서 바로 안 바뀌어 보이면 플레이테스트로 확인해 보세요. 레벨 시작 지점에 색 트리거도 함께 넣어요.
 - 글로우 켜기/끄기는 에디터를 다시 열어야 보일 수 있어요.
-- Wave / Ship / Cube 구간은 레벨 끝에서 약 13칸 뒤에 만들어요. 그 사이에 속도 포탈과 큐브 포탈을 여러 높이로 쌓아 두어서, 어떤 상태로 와도 바닥에 착지한 뒤 새 구간이 시작돼요.
-  단, 레벨이 **거꾸로(중력 반전)** 또는 **미니 크기**로 끝나면 그 사이에 파란 중력 포탈 / 초록 크기 포탈을 직접 하나 넣어주세요.
 - 전체 화면에서 "한글로 말하기" 창이 안 보이면 창 모드로 바꿔 보세요.
-- 스타일 이름(Nine Circles 등)은 그 레벨들의 분위기를 흉내 낸 색 조합일 뿐, 원작 레벨을 복사하지는 않아요.
+- Wave / Ship / Cube 구간은 레벨 끝에서 약 13칸 뒤에 만들어요. 그 사이에 속도 포탈과 큐브 포탈을 여러 높이로 쌓아 두어서,
+  어떤 상태로 와도 바닥에 착지한 뒤 새 구간이 시작돼요.
+  단, 레벨이 **거꾸로(중력 반전)** 또는 **미니 크기**로 끝나면 그 사이에 파란 중력 포탈 / 초록 크기 포탈을 직접 하나 넣어주세요.
 
-## 6. 파일 구조
+## 7. 파일 구조
 
 | 파일 | 내용 |
 |---|---|
-| `mod.json` | 모드 정보와 설정 |
+| `mod.json` | 모드 정보와 설정 (PC + 안드로이드) |
 | `CMakeLists.txt` | 빌드 설정 |
-| `.github/workflows/build.yml` | GitHub Actions 빌드 |
+| `.github/workflows/multi-platform.yml` | GitHub Actions 빌드 (Windows, Android32, Android64) |
 | `src/main.cpp` | 에디터에 AI 버튼 추가 |
 | `src/DesignPopup.*` | 채팅 창 |
-| `src/StyleLibrary.*` | 스타일 프리셋, 색 계산 |
+| `src/StyleLibrary.*` | 스타일 6개, 색 계산 |
 | `src/OfflineParser.cpp` | 오프라인 한국어/영어 명령 해석 |
 | `src/AIClient.*` | Claude API 요청·응답 |
 | `src/PlanJson.*` | 디자인 계획 ↔ JSON |
-| `src/DesignEngine.*`, `src/DesignDeco.cpp`, `src/DesignGenerate.cpp` | 실제로 레벨을 꾸미고 구간을 만드는 부분, 되돌리기 |
+| `src/DesignEngine.*`, `src/DesignDeco.cpp`, `src/DesignGenerate.cpp` | 레벨 꾸미기(원·톱니·파도·크리스탈·네온), 구간 만들기, 되돌리기 |
 | `src/platform_win.cpp` | 한글 입력창 (Windows) |

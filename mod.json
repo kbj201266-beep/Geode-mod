@@ -1,11 +1,12 @@
 {
 	"geode": "6.1.0",
 	"gd": {
-		"win": "2.2091"
+		"win": "2.2091",
+		"android": "2.2091"
 	},
 	"id": "aidesigner.ai-map-designer",
 	"name": "AI Map Designer",
-	"version": "v1.0.0",
+	"version": "v1.1.0",
 	"developer": "AIDesigner",
 	"description": "Restyle and decorate your level in one click, or by chatting with Claude.",
 	"dependencies": {
