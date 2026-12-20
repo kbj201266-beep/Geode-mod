@@ -1,28 +1,72 @@
 {
-  "geode": "6.0.0",
-  "gd": {
-    "win": "*",
-    "android": "2.2091",
-    "mac": "*",
-    "ios": "*"
-  },
-  "id": "user.autobot",
-  "name": "AutoBot",
-  "version": "1.0.0",
-  "developer": "kbj201266-beep",
-  "description": "AutoBot installation test build.",
-  "settings": {
-    "safety-net": {
-      "type": "bool",
-      "default": true,
-      "name": "Anti-death safety net",
-      "description": "Replay safety option."
-    },
-    "show-hitboxes": {
-      "type": "bool",
-      "default": true,
-      "name": "Show hitboxes",
-      "description": "Show hitboxes."
-    }
-  }
+	"geode": "6.1.0",
+	"gd": {
+		"win": "2.2091"
+	},
+	"id": "aidesigner.ai-map-designer",
+	"name": "AI Map Designer",
+	"version": "v1.0.0",
+	"developer": "AIDesigner",
+	"description": "Restyle and decorate your level in one click, or by chatting with Claude.",
+	"dependencies": {
+		"geode.node-ids": ">=v1.23.3"
+	},
+	"settings": {
+		"ai-title": {
+			"type": "title",
+			"name": "Claude AI"
+		},
+		"use-ai": {
+			"type": "bool",
+			"name": "Use Claude AI",
+			"description": "When on and an API key is set, chat messages are sent to the Claude API. When off (or without a key) the built-in offline keyword mode is used.",
+			"default": true
+		},
+		"api-key": {
+			"type": "string",
+			"name": "Claude API Key",
+			"description": "Your Claude Console API key (starts with sk-ant-). It is stored in plain text in your Geode save folder. Leave empty to use offline mode.",
+			"default": ""
+		},
+		"model": {
+			"type": "string",
+			"name": "Model",
+			"description": "Claude model used for chat requests.",
+			"default": "claude-opus-5-5",
+			"one-of": ["claude-opus-5-5", "claude-sonnet-5-5", "claude-haiku-5-5"]
+		},
+		"effort": {
+			"type": "string",
+			"name": "Effort",
+			"description": "How much the model thinks. 'low' is the fastest and cheapest.",
+			"default": "low",
+			"one-of": ["low", "medium", "high"]
+		},
+		"fast-mode": {
+			"type": "bool",
+			"name": "Fast Mode (Opus 5.5 only)",
+			"description": "Faster replies at twice the price. Only used with claude-opus-5-5.",
+			"default": false
+		},
+		"design-title": {
+			"type": "title",
+			"name": "Design"
+		},
+		"bpm": {
+			"type": "int",
+			"name": "Song BPM",
+			"description": "Used to sync pulses to the beat. You can also say 'bpm 150' in the chat.",
+			"default": 140,
+			"min": 60,
+			"max": 300
+		},
+		"beat-offset": {
+			"type": "float",
+			"name": "First Beat (seconds)",
+			"description": "Time of the first beat in the song.",
+			"default": 0.0,
+			"min": 0.0,
+			"max": 10.0
+		}
+	}
 }
